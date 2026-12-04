@@ -17,6 +17,15 @@ var editClinicMap = null;
 var editClinicMarker = null;
 var editClinicLocationControlAdded = false;
 
+function escapeHtml(str) {
+    return String(str === undefined || str === null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
 function getTodayStr() {
     var now = new Date();
     var y = now.getFullYear();
@@ -78,7 +87,7 @@ function populateClinicSelector() {
 
     if (clinics.length === 0) {
         selectedClinicIndex = 0;
-        selector.innerHTML = '<option value="0">' + t("no_clinics_option") + '</option>';
+        selector.innerHTML = '<option value="0">' + escapeHtml(t("no_clinics_option")) + '</option>';
         renderEmptyClinicState();
         return;
     }
@@ -92,7 +101,7 @@ function populateClinicSelector() {
         var name = getClinicDisplayName(clinic, idx);
         var city = (getCurrentLang() === "en" && clinic.cityEn) ? clinic.cityEn : clinic.city;
         var label = city ? (name + " (" + city + ")") : name;
-        html += '<option value="' + idx + '"' + (idx === selectedClinicIndex ? ' selected' : '') + '>' + label + '</option>';
+        html += '<option value="' + idx + '"' + (idx === selectedClinicIndex ? ' selected' : '') + '>' + escapeHtml(label) + '</option>';
     });
     selector.innerHTML = html;
 
@@ -136,7 +145,7 @@ function renderEmptyClinicState() {
     if (servingNameEl) servingNameEl.innerText = "-";
     if (servingSerialEl) servingSerialEl.innerText = "";
     if (listEl) {
-        listEl.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + t("no_selected_clinic_msg") + '</p>';
+        listEl.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + escapeHtml(t("no_selected_clinic_msg")) + '</p>';
     }
     updateExportButtonState(false);
 }
@@ -150,7 +159,7 @@ function updateClinicStatusButton() {
         if (statusTextEl) statusTextEl.innerText = t("closed_temp");
         if (btn) {
             btn.className = "status-toggle-btn status-closed";
-            btn.innerHTML = '<i class="fa-solid fa-door-open"></i> <span>' + t("open_clinic") + '</span>';
+            btn.innerHTML = '<i class="fa-solid fa-door-open"></i> <span>' + escapeHtml(t("open_clinic")) + '</span>';
         }
         return;
     }
@@ -162,10 +171,10 @@ function updateClinicStatusButton() {
     if (btn) {
         if (isClosed) {
             btn.className = "status-toggle-btn status-closed";
-            btn.innerHTML = '<i class="fa-solid fa-door-open"></i> <span>' + t("open_clinic") + '</span>';
+            btn.innerHTML = '<i class="fa-solid fa-door-open"></i> <span>' + escapeHtml(t("open_clinic")) + '</span>';
         } else {
             btn.className = "status-toggle-btn status-open";
-            btn.innerHTML = '<i class="fa-solid fa-door-closed"></i> <span>' + t("close_clinic") + '</span>';
+            btn.innerHTML = '<i class="fa-solid fa-door-closed"></i> <span>' + escapeHtml(t("close_clinic")) + '</span>';
         }
     }
 }
@@ -297,7 +306,7 @@ function renderQueueDashboard(bookings) {
     if (!listEl) return;
 
     if (activeList.length === 0) {
-        listEl.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + t("no_patients") + '</p>';
+        listEl.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + escapeHtml(t("no_patients")) + '</p>';
         return;
     }
 
@@ -309,22 +318,27 @@ function renderQueueDashboard(bookings) {
         var badgeClass = isDone ? "badge-closed" : (isServing ? "badge-open" : "badge-break");
         var statusLabel = isDone ? t("booking_done") : (isServing ? t("status_serving") : t("status_waiting_admin"));
         var serialText = b.serialNumber ? (" • " + t("serial_label") + " " + b.serialNumber) : "";
+        var safeId = escapeHtml(b.id);
+        var safeTicket = escapeHtml(b.ticketNumber || "-");
+        var safeName = escapeHtml(b.patientName || "");
+        var safePhone = escapeHtml(b.patientPhone || "");
+        var safeSerialText = escapeHtml(serialText);
 
         html += '<div class="queue-card' + (isServing ? " serving" : "") + '">' +
             '<div class="queue-info">' +
-                '<span class="queue-number">#' + (b.ticketNumber || "-") + '</span>' +
+                '<span class="queue-number">#' + safeTicket + '</span>' +
                 '<div>' +
-                    '<strong>' + (b.patientName || "") + '</strong>' +
+                    '<strong>' + safeName + '</strong>' +
                     '<div style="font-size:12.5px; color:var(--text-muted);">' +
-                        (b.patientPhone ? (b.patientPhone + serialText) : (b.serialNumber ? (t("serial_label") + " " + b.serialNumber) : "")) +
+                        (b.patientPhone ? (safePhone + safeSerialText) : (b.serialNumber ? escapeHtml(t("serial_label") + " " + b.serialNumber) : "")) +
                     '</div>' +
                 '</div>' +
-                '<span class="badge ' + badgeClass + '">' + statusLabel + '</span>' +
+                '<span class="badge ' + escapeHtml(badgeClass) + '">' + escapeHtml(statusLabel) + '</span>' +
             '</div>' +
             '<div class="clinic-actions queue-actions">' +
-                '<button type="button" class="btn-outline" ' + (isDone || isServing ? "disabled" : "") + ' onclick="callPatient(\'' + b.id + '\')">' + t("call_patient_btn") + '</button>' +
-                '<button type="button" class="btn-primary" ' + (isDone || !isServing ? "disabled" : "") + ' onclick="finishPatient(\'' + b.id + '\')">' + t("finish_patient_btn") + '</button>' +
-                '<button type="button" class="btn-outline" ' + (isDone ? "disabled" : "") + ' onclick="deferPatient(\'' + b.id + '\')">' + t("defer_patient_btn") + '</button>' +
+                '<button type="button" class="btn-outline" ' + (isDone || isServing ? "disabled" : "") + ' onclick="callPatient(\'' + safeId + '\')">' + escapeHtml(t("call_patient_btn")) + '</button>' +
+                '<button type="button" class="btn-primary" ' + (isDone || !isServing ? "disabled" : "") + ' onclick="finishPatient(\'' + safeId + '\')">' + escapeHtml(t("finish_patient_btn")) + '</button>' +
+                '<button type="button" class="btn-outline" ' + (isDone ? "disabled" : "") + ' onclick="deferPatient(\'' + safeId + '\')">' + escapeHtml(t("defer_patient_btn")) + '</button>' +
             '</div>' +
         '</div>';
     });
@@ -404,25 +418,65 @@ function callPatient(bookingId) {
 function callNextPatient() {
     if (!validateCallingAllowedForSelectedDate()) return;
 
-    var ordered = getOrderedActiveQueue();
-    var currentServing = ordered.find(function(b) { return b.status === "serving"; });
-    if (currentServing) {
-        alert(
-            getCurrentLang() === "en"
-                ? "Please press (Finish) for the current patient first before calling the next patient."
-                : "يجب أولاً الضغط على (إنهاء الكشف) للمريض الحالي قبل نداء المريض التالي."
-        );
-        return;
-    }
-
-    var nextWaiting = ordered.find(function(b) { return b.status === "waiting"; });
-    if (!nextWaiting) {
+    var orderedSnapshot = getOrderedActiveQueue();
+    var nextCandidate = orderedSnapshot.find(function(b) { return b.status === "waiting"; });
+    if (!nextCandidate) {
         alert(t("err_no_waiting_patients"));
         return;
     }
 
-    db.collection("bookings").doc(nextWaiting.id).update({
-        status: "serving"
+    var nextDocRef = db.collection("bookings").doc(nextCandidate.id);
+
+    db.runTransaction(function(transaction) {
+        var query = db.collection("bookings")
+            .where("doctorId", "==", currentDoctorId)
+            .where("clinicIndex", "==", selectedClinicIndex)
+            .where("date", "==", currentDateStr);
+
+        return transaction.get(query).then(function(snap) {
+            var docs = [];
+            snap.forEach(function(d) {
+                var item = d.data();
+                item.id = d.id;
+                item._ref = d.ref;
+                docs.push(item);
+            });
+
+            var active = docs
+                .filter(function(b) { return b && b.status !== "cancelled"; })
+                .sort(function(a, b) {
+                    var ta = parseInt(a.ticketNumber, 10) || 0;
+                    var tb = parseInt(b.ticketNumber, 10) || 0;
+                    if (ta !== tb) return ta - tb;
+                    var sa = parseInt(a.serialNumber, 10) || 0;
+                    var sb = parseInt(b.serialNumber, 10) || 0;
+                    return sa - sb;
+                });
+
+            var currentServing = active.find(function(b) { return b.status === "serving"; });
+            if (currentServing) {
+                return { outcome: "ALREADY_SERVING" };
+            }
+
+            var nextWaiting = active.find(function(b) { return b.status === "waiting"; });
+            if (!nextWaiting) {
+                return { outcome: "NO_WAITING" };
+            }
+
+            transaction.update(nextWaiting._ref || nextDocRef, { status: "serving" });
+            return { outcome: "CALLED" };
+        });
+    }).then(function(result) {
+        if (!result) return;
+        if (result.outcome === "ALREADY_SERVING") {
+            alert(
+                getCurrentLang() === "en"
+                    ? "Please press (Finish) for the current patient first before calling the next patient."
+                    : "يجب أولاً الضغط على (إنهاء الكشف) للمريض الحالي قبل نداء المريض التالي."
+            );
+        } else if (result.outcome === "NO_WAITING") {
+            alert(t("err_no_waiting_patients"));
+        }
     }).catch(function(err) {
         console.error(err);
     });
@@ -899,7 +953,7 @@ function attachAddClinicMapLocationControl(mapInstance) {
             btn.style.fontSize = "12px";
             btn.style.cursor = "pointer";
             btn.style.boxShadow = "0 2px 6px rgba(0,0,0,0.2)";
-            btn.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> ' + t("my_location_btn");
+            btn.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> ' + escapeHtml(t("my_location_btn"));
 
             L.DomEvent.disableClickPropagation(btn);
             L.DomEvent.on(btn, "click", function(e) {
@@ -1069,7 +1123,7 @@ function attachEditClinicMapLocationControl(mapInstance) {
             btn.style.fontSize = "12px";
             btn.style.cursor = "pointer";
             btn.style.boxShadow = "0 2px 6px rgba(0,0,0,0.2)";
-            btn.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> ' + t("my_location_btn");
+            btn.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> ' + escapeHtml(t("my_location_btn"));
 
             L.DomEvent.disableClickPropagation(btn);
             L.DomEvent.on(btn, "click", function(e) {
@@ -1208,17 +1262,35 @@ function saveClinicEdits() {
     saveEditClinic();
 }
 
+function deleteDocsInBatches(docsList, batchSize) {
+    var chunkSize = batchSize || 400;
+    var index = 0;
+
+    function nextBatch() {
+        if (index >= docsList.length) {
+            return Promise.resolve();
+        }
+        var batch = db.batch();
+        var slice = docsList.slice(index, index + chunkSize);
+        slice.forEach(function(docSnap) {
+            batch.delete(docSnap.ref);
+        });
+        index += chunkSize;
+        return batch.commit().then(nextBatch);
+    }
+
+    return nextBatch();
+}
+
 function deleteBookingsForClinic(doctorId, clinicIdx) {
     return db.collection("bookings")
         .where("doctorId", "==", doctorId)
         .where("clinicIndex", "==", clinicIdx)
         .get()
         .then(function(snap) {
-            var batch = db.batch();
-            snap.forEach(function(doc) {
-                batch.delete(doc.ref);
-            });
-            return batch.commit();
+            var docs = [];
+            snap.forEach(function(doc) { docs.push(doc); });
+            return deleteDocsInBatches(docs, 400);
         });
 }
 
@@ -1227,11 +1299,9 @@ function deleteAllBookingsForDoctor(doctorId) {
         .where("doctorId", "==", doctorId)
         .get()
         .then(function(snap) {
-            var batch = db.batch();
-            snap.forEach(function(doc) {
-                batch.delete(doc.ref);
-            });
-            return batch.commit();
+            var docs = [];
+            snap.forEach(function(doc) { docs.push(doc); });
+            return deleteDocsInBatches(docs, 400);
         });
 }
 
