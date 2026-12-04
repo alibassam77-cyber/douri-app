@@ -1605,6 +1605,26 @@ function addAnotherClinicField() {
     container.appendChild(box);
 }
 
+function consumeActivationCode(codeDocId, uid) {
+    var codeRef = db.collection("activationCodes").doc(codeDocId);
+    return db.runTransaction(function(transaction) {
+        return transaction.get(codeRef).then(function(snap) {
+            if (!snap.exists) {
+                throw new Error("INVALID_CODE");
+            }
+            var data = snap.data() || {};
+            if (data.used === true) {
+                throw new Error("CODE_ALREADY_USED");
+            }
+            transaction.update(codeRef, {
+                used: true,
+                usedBy: uid,
+                usedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+        });
+    });
+}
+
 function registerAndSaveDoctor() {
     var email = ((document.getElementById("regEmail") || {}).value || "").trim();
     var password = ((document.getElementById("regPassword") || {}).value || "").trim();
@@ -1684,16 +1704,25 @@ function registerAndSaveDoctor() {
             return;
         }
 
+        var codeDoc = codeSnap.docs[0];
+        var codeData = codeDoc.data() || {};
+        if (codeData.used === true) {
+            alert(t("err_invalid_activation_code"));
+            return;
+        }
+
         auth.createUserWithEmailAndPassword(email, password).then(function(cred) {
             var uid = cred.user.uid;
-            return db.collection("doctors").doc(uid).set({
-                ownerUid: uid,
-                email: email,
-                name: name,
-                specialty: specialty,
-                phone: phone,
-                clinics: clinicsList,
-                isDeleted: false
+            return consumeActivationCode(codeDoc.id, uid).then(function() {
+                return db.collection("doctors").doc(uid).set({
+                    ownerUid: uid,
+                    email: email,
+                    name: name,
+                    specialty: specialty,
+                    phone: phone,
+                    clinics: clinicsList,
+                    isDeleted: false
+                });
             }).then(function() {
                 window.location.href = "admin.html";
             });
@@ -1706,21 +1735,25 @@ function registerAndSaveDoctor() {
                             alert(t("err_email_active_doctor"));
                             return auth.signOut();
                         }
-                        return db.collection("doctors").doc(uid).set({
-                            ownerUid: uid,
-                            email: email,
-                            name: name,
-                            specialty: specialty,
-                            phone: phone,
-                            clinics: clinicsList,
-                            isDeleted: false
-                        }, { merge: true }).then(function() {
+                        return consumeActivationCode(codeDoc.id, uid).then(function() {
+                            return db.collection("doctors").doc(uid).set({
+                                ownerUid: uid,
+                                email: email,
+                                name: name,
+                                specialty: specialty,
+                                phone: phone,
+                                clinics: clinicsList,
+                                isDeleted: false
+                            }, { merge: true });
+                        }).then(function() {
                             window.location.href = "admin.html";
                         });
                     });
                 }).catch(function() {
                     alert(t("err_wrong_password_existing"));
                 });
+            } else if (err && (err.message === "CODE_ALREADY_USED" || err.message === "INVALID_CODE")) {
+                alert(t("err_invalid_activation_code"));
             } else {
                 console.error(err);
                 alert(t("err_create_account_failed"));
