@@ -1160,6 +1160,14 @@ function renderTicketBaseDetails(b) {
     if (credsBox) credsBox.classList.remove("hidden");
 }
 
+function getNextInLineLabel(isEn) {
+    var translated = t("status_next_in_line");
+    if (translated && translated !== "status_next_in_line") {
+        return translated;
+    }
+    return isEn ? "Next in line" : "التالي في الدور";
+}
+
 function attachTicketQueueAndDoctorListeners(booking) {
     if (unsubscribeTicketQueue) {
         unsubscribeTicketQueue();
@@ -1175,6 +1183,7 @@ function attachTicketQueueAndDoctorListeners(booking) {
     var clinicIdx = parseInt(booking.clinicIndex, 10) || 0;
 
     var recomputeTicketMetrics = function() {
+        var isEn = getCurrentLang() === "en";
         var myTicketNum = parseInt(booking.ticketNumber, 10) || 1;
         var serviceTime = parseInt(booking.serviceTime, 10) || (latestClinicObj && parseInt(latestClinicObj.serviceTime, 10)) || 10;
         var startTimeStr = (latestClinicObj && latestClinicObj.startTime) || booking.startTime || "09:00";
@@ -1194,6 +1203,7 @@ function attachTicketQueueAndDoctorListeners(booking) {
         var waitEl = document.getElementById("waitTime") || document.getElementById("ticketWaitTime");
         var etaEl = document.getElementById("etaTime") || document.getElementById("ticketEtaTime");
         var statusBadge = document.getElementById("ticketStatus") || document.getElementById("ticketStatusBadge");
+        var alertBox = document.getElementById("ticketAlertBox") || document.getElementById("ticketAlertBanner");
 
         if (aheadEl) aheadEl.innerText = String(peopleAhead);
         if (waitEl) waitEl.innerText = String(waitMins);
@@ -1205,7 +1215,7 @@ function attachTicketQueueAndDoctorListeners(booking) {
         if (etaEl) etaEl.innerText = etaH + ":" + etaM;
 
         var canLiveTurn = isBookingEligibleForLiveTurn(booking, startTimeStr);
-        var isYourTurnNow = canLiveTurn && (booking.status === "serving" || peopleAhead === 0);
+        var isYourTurnNow = canLiveTurn && booking.status === "serving";
 
         if (statusBadge) {
             if (booking.status === "done") {
@@ -1214,6 +1224,9 @@ function attachTicketQueueAndDoctorListeners(booking) {
             } else if (isYourTurnNow) {
                 statusBadge.className = "badge badge-open";
                 statusBadge.innerText = t("status_your_turn");
+            } else if (canLiveTurn && peopleAhead === 0) {
+                statusBadge.className = "badge badge-break";
+                statusBadge.innerText = getNextInLineLabel(isEn);
             } else if (canLiveTurn && peopleAhead === 1) {
                 statusBadge.className = "badge badge-break";
                 statusBadge.innerText = t("status_one_left");
@@ -1223,18 +1236,23 @@ function attachTicketQueueAndDoctorListeners(booking) {
             }
         }
 
-        if (canLiveTurn && booking.status !== "done" && booking.status !== "cancelled") {
+        if (!isYourTurnNow && alertBox) {
+            alertBox.classList.add("hidden");
+            alertBox.innerText = "";
+        }
+
+        if (isYourTurnNow && booking.status !== "done" && booking.status !== "cancelled") {
             var alertKey = booking.id + "_" + booking.date;
-            if (isYourTurnNow && lastAlertedKey !== alertKey + "_turn") {
+            if (lastAlertedKey !== alertKey + "_turn") {
                 lastAlertedKey = alertKey + "_turn";
-                var turnMsg = getCurrentLang() === "en"
+                var turnMsg = isEn
                     ? "It is your turn to enter the clinic"
                     : "حان دورك لدخول العيادة";
                 showTicketAlertBanner(turnMsg);
             }
         }
 
-        startTicketCountdownUpdater(booking, peopleAhead, serviceTime, startTimeStr);
+        startTicketCountdownUpdater(booking, peopleAhead, serviceTime, startTimeStr, isYourTurnNow);
     };
 
     unsubscribeTicketQueue = db.collection("bookings")
@@ -1267,7 +1285,7 @@ function attachTicketQueueAndDoctorListeners(booking) {
     recomputeTicketMetrics();
 }
 
-function startTicketCountdownUpdater(booking, peopleAhead, serviceTime, startTimeStr) {
+function startTicketCountdownUpdater(booking, peopleAhead, serviceTime, startTimeStr, isYourTurnNow) {
     if (ticketCountdownInterval) {
         clearInterval(ticketCountdownInterval);
         ticketCountdownInterval = null;
@@ -1303,8 +1321,7 @@ function startTicketCountdownUpdater(booking, peopleAhead, serviceTime, startTim
             return;
         }
 
-        var canLiveTurn = isBookingEligibleForLiveTurn(booking, startTimeStr);
-        if (canLiveTurn && (booking.status === "serving" || safeAhead === 0)) {
+        if (isYourTurnNow) {
             countdownEl.innerText = "00:00:00";
             return;
         }
@@ -1318,6 +1335,7 @@ function startTicketCountdownUpdater(booking, peopleAhead, serviceTime, startTim
         var secs = String(totalSecs % 60).padStart(2, "0");
         countdownEl.innerText = hrs + ":" + mins + ":" + secs;
 
+        var canLiveTurn = isBookingEligibleForLiveTurn(booking, startTimeStr);
         var alertKey = booking.id + "_" + booking.date;
         if (canLiveTurn && totalSecs === 45 * 60 && lastAlertedKey !== alertKey + "_45m") {
             lastAlertedKey = alertKey + "_45m";
