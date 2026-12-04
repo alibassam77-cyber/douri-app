@@ -41,6 +41,15 @@ var regMarker = null;
 var regLocationControlAdded = false;
 var extraClinicCounter = 0;
 
+function escapeHtml(str) {
+    return String(str === undefined || str === null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
 function getTodayStr() {
     var now = new Date();
     var y = now.getFullYear();
@@ -57,6 +66,22 @@ function parseMinutesFromHHMM(timeStr) {
     var min = parseInt(parts[1], 10);
     if (isNaN(h) || isNaN(min)) return null;
     return h * 60 + min;
+}
+
+function getCurrentMinutesOfDay() {
+    var now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
+}
+
+function isBookingEligibleForLiveTurn(booking, startTimeStr) {
+    if (!booking || !booking.date) return false;
+    var todayStr = getTodayStr();
+    if (booking.date !== todayStr) return false;
+    var openMin = parseMinutesFromHHMM(startTimeStr || booking.startTime || "09:00");
+    if (openMin !== null && getCurrentMinutesOfDay() < openMin) {
+        return false;
+    }
+    return true;
 }
 
 function getClinicWorkingHoursText(clinic) {
@@ -196,7 +221,7 @@ function updateNearestButtonLabel() {
     if (textEl) {
         textEl.innerText = text;
     } else if (btn) {
-        btn.innerHTML = '<i class="fa-solid fa-location-dot"></i> ' + text;
+        btn.innerHTML = '<i class="fa-solid fa-location-dot"></i> ' + escapeHtml(text);
     }
 }
 
@@ -241,7 +266,7 @@ function renderSkeletons() {
 function showDoctorsLoadError() {
     var grid = getDoctorsGridElement();
     if (grid) {
-        grid.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + t("err_load_clinics") + '</p>';
+        grid.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + escapeHtml(t("err_load_clinics")) + '</p>';
     }
 }
 
@@ -292,7 +317,7 @@ function populateCityDatalist() {
     });
     var html = "";
     Object.keys(citiesSet).sort().forEach(function(city) {
-        html += '<option value="' + city + '"></option>';
+        html += '<option value="' + escapeHtml(city) + '"></option>';
     });
     dl.innerHTML = html;
 }
@@ -354,22 +379,23 @@ function renderDoctorsGrid(doctorsList) {
     if (!grid) return;
 
     if (!Array.isArray(doctorsList) || doctorsList.length === 0) {
-        grid.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + t("no_results") + '</p>';
+        grid.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + escapeHtml(t("no_results")) + '</p>';
         return;
     }
 
     var html = "";
     doctorsList.forEach(function(doc) {
-        var docName = getDoctorDisplayName(doc);
-        var spec = getDoctorSpecialty(doc);
+        var docName = escapeHtml(getDoctorDisplayName(doc));
+        var spec = escapeHtml(getDoctorSpecialty(doc));
         var statusInfo = getDoctorOverallStatus(doc);
+        var safeDocId = escapeHtml(doc.id);
 
         var distBadge = "";
         if (isNearestActive) {
             var dKm = getMinDistanceForDoctor(doc);
             var dText = formatDistanceLabel(dKm);
             if (dText) {
-                distBadge = '<span class="badge badge-break">' + dText + '</span>';
+                distBadge = '<span class="badge badge-break">' + escapeHtml(dText) + '</span>';
             }
         }
 
@@ -379,13 +405,13 @@ function renderDoctorsGrid(doctorsList) {
                     '<h3>' + docName + '</h3>' +
                     '<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' +
                         distBadge +
-                        '<span class="badge ' + statusInfo.badgeClass + '">' + statusInfo.text + '</span>' +
+                        '<span class="badge ' + escapeHtml(statusInfo.badgeClass) + '">' + escapeHtml(statusInfo.text) + '</span>' +
                     '</div>' +
                 '</div>' +
                 (spec ? ('<p class="specialty">' + spec + '</p>') : '') +
             '</div>' +
             '<div class="clinic-actions">' +
-                '<button type="button" class="btn-primary" onclick="openClinicSelectionModal(\'' + doc.id + '\')">' + t("choose_clinic_btn") + '</button>' +
+                '<button type="button" class="btn-primary" onclick="openClinicSelectionModal(\'' + safeDocId + '\')">' + escapeHtml(t("choose_clinic_btn")) + '</button>' +
             '</div>' +
         '</div>';
     });
@@ -410,16 +436,16 @@ function openClinicSelectionModal(doctorId) {
     }
 
     if (clinics.length === 0) {
-        listEl.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + t("no_results") + '</p>';
+        listEl.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + escapeHtml(t("no_results")) + '</p>';
         modal.classList.remove("hidden");
         return;
     }
 
     var html = "";
     clinics.forEach(function(clinic, idx) {
-        var cName = getClinicDisplayName(clinic, idx);
-        var hoursText = getClinicWorkingHoursText(clinic);
-        var locText = getClinicLocationText(clinic);
+        var cName = escapeHtml(getClinicDisplayName(clinic, idx));
+        var hoursText = escapeHtml(getClinicWorkingHoursText(clinic));
+        var locText = escapeHtml(getClinicLocationText(clinic));
         var statusInfo = getClinicStatusInfo(clinic);
         var mapUrl = getClinicMapUrl(clinic);
 
@@ -427,16 +453,16 @@ function openClinicSelectionModal(doctorId) {
             '<div>' +
                 '<div class="clinic-header">' +
                     '<h3>' + cName + '</h3>' +
-                    '<span class="badge ' + statusInfo.badgeClass + '">' + statusInfo.text + '</span>' +
+                    '<span class="badge ' + escapeHtml(statusInfo.badgeClass) + '">' + escapeHtml(statusInfo.text) + '</span>' +
                 '</div>' +
                 '<div class="clinic-info">' +
-                    '<p><i class="fa-regular fa-clock"></i> ' + t("hours_label") + ' ' + hoursText + '</p>' +
+                    '<p><i class="fa-regular fa-clock"></i> ' + escapeHtml(t("hours_label")) + ' ' + hoursText + '</p>' +
                     (locText ? ('<p><i class="fa-solid fa-location-dot"></i> ' + locText + '</p>') : '') +
                 '</div>' +
             '</div>' +
             '<div class="clinic-actions">' +
-                '<button type="button" class="btn-primary" ' + (!statusInfo.canBook ? "disabled" : "") + ' onclick="selectClinicAndOpenBooking(' + idx + ')">' + t("book_now") + '</button>' +
-                (mapUrl ? ('<a class="btn-outline" href="' + mapUrl + '" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-map-location-dot"></i> ' + t("view_map") + '</a>') : '') +
+                '<button type="button" class="btn-primary" ' + (!statusInfo.canBook ? "disabled" : "") + ' onclick="selectClinicAndOpenBooking(' + idx + ')">' + escapeHtml(t("book_now")) + '</button>' +
+                (mapUrl ? ('<a class="btn-outline" href="' + escapeHtml(mapUrl) + '" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-map-location-dot"></i> ' + escapeHtml(t("view_map")) + '</a>') : '') +
             '</div>' +
         '</div>';
     });
@@ -597,7 +623,7 @@ function renderCustomBookingCalendar() {
     var weekdayKeys = ["day_0", "day_1", "day_2", "day_3", "day_4", "day_5", "day_6"];
     var weekdaysHtml = '<div class="cal-weekdays">';
     weekdayKeys.forEach(function(k) {
-        weekdaysHtml += '<div class="cal-weekday">' + t(k) + '</div>';
+        weekdaysHtml += '<div class="cal-weekday">' + escapeHtml(t(k)) + '</div>';
     });
     weekdaysHtml += '</div>';
 
@@ -627,9 +653,9 @@ function renderCustomBookingCalendar() {
         if (isSelected) cls += " selected";
         if (!isSelectable) cls += " disabled-day";
 
-        daysHtml += '<button type="button" class="' + cls + '" title="' + titleText + '" ' +
+        daysHtml += '<button type="button" class="' + cls + '" title="' + escapeHtml(titleText) + '" ' +
             (!isSelectable ? "disabled" : "") +
-            ' onclick="selectBookingCalendarDay(\'' + ymd + '\')">' +
+            ' onclick="selectBookingCalendarDay(\'' + escapeHtml(ymd) + '\')">' +
             day +
             '</button>';
     }
@@ -643,12 +669,12 @@ function renderCustomBookingCalendar() {
     container.innerHTML =
         '<div class="cal-header">' +
             '<button type="button" class="btn-outline" onclick="shiftBookingCalendarMonth(-1)"><i class="fa-solid fa-chevron-right"></i></button>' +
-            '<span>' + monthLabel + '</span>' +
+            '<span>' + escapeHtml(monthLabel) + '</span>' +
             '<button type="button" class="btn-outline" onclick="shiftBookingCalendarMonth(1)"><i class="fa-solid fa-chevron-left"></i></button>' +
         '</div>' +
         weekdaysHtml +
         daysHtml +
-        (!hintEl ? ('<div style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">' + hintText + '</div>') : '');
+        (!hintEl ? ('<div style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">' + escapeHtml(hintText) + '</div>') : '');
 }
 
 function selectBookingCalendarDay(ymd) {
@@ -892,7 +918,7 @@ function renderMyBookingsList() {
 
     var saved = getSavedBookingsFromLocalStorage();
     if (!saved.length) {
-        container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + t("no_bookings") + '</p>';
+        container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + escapeHtml(t("no_bookings")) + '</p>';
         return;
     }
 
@@ -918,18 +944,41 @@ function renderMyBookingsList() {
             var card = document.createElement("div");
             card.className = "clinic-card";
             card.style.marginBottom = "10px";
-            card.innerHTML =
-                '<div>' +
-                    '<div class="clinic-header">' +
-                        '<h3>' + docName + (clinicName ? (' - ' + clinicName) : '') + '</h3>' +
-                        '<span class="badge badge-open">#' + (b.ticketNumber || "-") + '</span>' +
-                    '</div>' +
-                    '<p class="clinic-meta">' + t("patient_name_label") + ': ' + (b.patientName || "") + '</p>' +
-                    '<p class="clinic-meta">' + t("appointment_date") + ' ' + (b.date || "") + '</p>' +
-                '</div>' +
-                '<div class="clinic-actions">' +
-                    '<button type="button" class="btn-primary" onclick="openTicketView(\'' + snap.id + '\')">' + t("view_ticket") + '</button>' +
-                '</div>';
+
+            var headerDiv = document.createElement("div");
+            headerDiv.className = "clinic-header";
+            var h3 = document.createElement("h3");
+            h3.textContent = docName + (clinicName ? (" - " + clinicName) : "");
+            var badge = document.createElement("span");
+            badge.className = "badge badge-open";
+            badge.textContent = "#" + (b.ticketNumber || "-");
+            headerDiv.appendChild(h3);
+            headerDiv.appendChild(badge);
+
+            var pPatient = document.createElement("p");
+            pPatient.className = "clinic-meta";
+            pPatient.textContent = t("patient_name_label") + ": " + (b.patientName || "");
+
+            var pDate = document.createElement("p");
+            pDate.className = "clinic-meta";
+            pDate.textContent = t("appointment_date") + " " + (b.date || "");
+
+            var actionsDiv = document.createElement("div");
+            actionsDiv.className = "clinic-actions";
+            var viewBtn = document.createElement("button");
+            viewBtn.type = "button";
+            viewBtn.className = "btn-primary";
+            viewBtn.textContent = t("view_ticket");
+            viewBtn.onclick = function() { openTicketView(snap.id); };
+            actionsDiv.appendChild(viewBtn);
+
+            var infoWrap = document.createElement("div");
+            infoWrap.appendChild(headerDiv);
+            infoWrap.appendChild(pPatient);
+            infoWrap.appendChild(pDate);
+
+            card.appendChild(infoWrap);
+            card.appendChild(actionsDiv);
             container.appendChild(card);
         }).catch(function(err) {
             console.error(err);
@@ -938,7 +987,7 @@ function renderMyBookingsList() {
 
     setTimeout(function() {
         if (!renderedAny && container.children.length === 0) {
-            container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + t("no_bookings") + '</p>';
+            container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">' + escapeHtml(t("no_bookings")) + '</p>';
         }
     }, 600);
 }
@@ -1155,7 +1204,8 @@ function attachTicketQueueAndDoctorListeners(booking) {
         var etaM = String(etaMinutesTotal % 60).padStart(2, "0");
         if (etaEl) etaEl.innerText = etaH + ":" + etaM;
 
-        var isYourTurnNow = (booking.status === "serving" || peopleAhead === 0);
+        var canLiveTurn = isBookingEligibleForLiveTurn(booking, startTimeStr);
+        var isYourTurnNow = canLiveTurn && (booking.status === "serving" || peopleAhead === 0);
 
         if (statusBadge) {
             if (booking.status === "done") {
@@ -1164,7 +1214,7 @@ function attachTicketQueueAndDoctorListeners(booking) {
             } else if (isYourTurnNow) {
                 statusBadge.className = "badge badge-open";
                 statusBadge.innerText = t("status_your_turn");
-            } else if (peopleAhead === 1) {
+            } else if (canLiveTurn && peopleAhead === 1) {
                 statusBadge.className = "badge badge-break";
                 statusBadge.innerText = t("status_one_left");
             } else {
@@ -1173,7 +1223,7 @@ function attachTicketQueueAndDoctorListeners(booking) {
             }
         }
 
-        if (booking.status !== "done" && booking.status !== "cancelled") {
+        if (canLiveTurn && booking.status !== "done" && booking.status !== "cancelled") {
             var alertKey = booking.id + "_" + booking.date;
             if (isYourTurnNow && lastAlertedKey !== alertKey + "_turn") {
                 lastAlertedKey = alertKey + "_turn";
@@ -1253,7 +1303,8 @@ function startTicketCountdownUpdater(booking, peopleAhead, serviceTime, startTim
             return;
         }
 
-        if (booking.status === "serving" || safeAhead === 0) {
+        var canLiveTurn = isBookingEligibleForLiveTurn(booking, startTimeStr);
+        if (canLiveTurn && (booking.status === "serving" || safeAhead === 0)) {
             countdownEl.innerText = "00:00:00";
             return;
         }
@@ -1268,7 +1319,7 @@ function startTicketCountdownUpdater(booking, peopleAhead, serviceTime, startTim
         countdownEl.innerText = hrs + ":" + mins + ":" + secs;
 
         var alertKey = booking.id + "_" + booking.date;
-        if (totalSecs === 45 * 60 && lastAlertedKey !== alertKey + "_45m") {
+        if (canLiveTurn && totalSecs === 45 * 60 && lastAlertedKey !== alertKey + "_45m") {
             lastAlertedKey = alertKey + "_45m";
             var msg45 = getCurrentLang() === "en"
                 ? "45 minutes left until your turn, please head to the clinic"
@@ -1491,7 +1542,7 @@ function attachRegMapLocationControl(mapInstance) {
             btn.style.fontSize = "12px";
             btn.style.cursor = "pointer";
             btn.style.boxShadow = "0 2px 6px rgba(0,0,0,0.2)";
-            btn.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> ' + t("my_location_btn");
+            btn.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> ' + escapeHtml(t("my_location_btn"));
 
             L.DomEvent.disableClickPropagation(btn);
             L.DomEvent.on(btn, "click", function(e) {
@@ -1534,22 +1585,22 @@ function addAnotherClinicField() {
     box.setAttribute("data-extra-clinic", "1");
     box.innerHTML =
         '<div class="clinic-header">' +
-            '<h3>' + t("clinic_prefix") + (idx + 1) + '</h3>' +
-            '<button type="button" class="btn-danger" onclick="this.closest(\'[data-extra-clinic]\').remove()">' + t("close_btn") + '</button>' +
+            '<h3>' + escapeHtml(t("clinic_prefix") + (idx + 1)) + '</h3>' +
+            '<button type="button" class="btn-danger" onclick="this.closest(\'[data-extra-clinic]\').remove()">' + escapeHtml(t("close_btn")) + '</button>' +
         '</div>' +
-        '<label>' + t("clinic_name_label") + '</label>' +
-        '<input type="text" class="extra-clinic-name" placeholder="' + t("clinic_name_placeholder") + '">' +
-        '<label>' + t("city_label") + '</label>' +
-        '<input type="text" class="extra-clinic-city" placeholder="' + t("city_field_placeholder") + '">' +
-        '<label>' + t("street_label") + '</label>' +
-        '<input type="text" class="extra-clinic-street" placeholder="' + t("street_placeholder") + '">' +
-        '<label>' + t("landmark_label") + '</label>' +
-        '<input type="text" class="extra-clinic-landmark" placeholder="' + t("landmark_placeholder") + '">' +
-        '<label>' + t("start_time_label") + '</label>' +
+        '<label>' + escapeHtml(t("clinic_name_label")) + '</label>' +
+        '<input type="text" class="extra-clinic-name" placeholder="' + escapeHtml(t("clinic_name_placeholder")) + '">' +
+        '<label>' + escapeHtml(t("city_label")) + '</label>' +
+        '<input type="text" class="extra-clinic-city" placeholder="' + escapeHtml(t("city_field_placeholder")) + '">' +
+        '<label>' + escapeHtml(t("street_label")) + '</label>' +
+        '<input type="text" class="extra-clinic-street" placeholder="' + escapeHtml(t("street_placeholder")) + '">' +
+        '<label>' + escapeHtml(t("landmark_label")) + '</label>' +
+        '<input type="text" class="extra-clinic-landmark" placeholder="' + escapeHtml(t("landmark_placeholder")) + '">' +
+        '<label>' + escapeHtml(t("start_time_label")) + '</label>' +
         '<input type="time" class="extra-clinic-start" value="09:00">' +
-        '<label>' + t("end_time_label") + '</label>' +
+        '<label>' + escapeHtml(t("end_time_label")) + '</label>' +
         '<input type="time" class="extra-clinic-end" value="17:00">' +
-        '<label>' + t("service_time_label") + '</label>' +
+        '<label>' + escapeHtml(t("service_time_label")) + '</label>' +
         '<input type="number" class="extra-clinic-service" value="10" min="1">';
     container.appendChild(box);
 }
