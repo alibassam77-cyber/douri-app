@@ -84,6 +84,29 @@ function isBookingEligibleForLiveTurn(booking, startTimeStr) {
     return true;
 }
 
+function computeTargetAppointmentTimeMs(booking, peopleAhead, serviceTime, startTimeStr) {
+    if (!booking || !booking.date) return null;
+    var parts = String(booking.date).split("-");
+    if (parts.length < 3) return null;
+
+    var year = parseInt(parts[0], 10);
+    var monthIndex = parseInt(parts[1], 10) - 1;
+    var day = parseInt(parts[2], 10);
+    if (isNaN(year) || isNaN(monthIndex) || isNaN(day)) return null;
+
+    var startMin = parseMinutesFromHHMM(startTimeStr || booking.startTime || "09:00");
+    if (startMin === null) startMin = 9 * 60;
+
+    var safeAhead = Math.max(0, parseInt(peopleAhead, 10) || 0);
+    var safeService = Math.max(1, parseInt(serviceTime, 10) || 10);
+    var totalOffsetMinutes = startMin + (safeAhead * safeService);
+
+    var targetHour = Math.floor(totalOffsetMinutes / 60);
+    var targetMinute = totalOffsetMinutes % 60;
+
+    return new Date(year, monthIndex, day, targetHour, targetMinute, 0, 0).getTime();
+}
+
 function getClinicWorkingHoursText(clinic) {
     if (!clinic) return "--:-- - --:--";
     var start = clinic.startTime || "09:00";
@@ -1296,23 +1319,27 @@ function startTicketCountdownUpdater(booking, peopleAhead, serviceTime, startTim
 
     var safeAhead = Math.max(0, parseInt(peopleAhead, 10) || 0);
     var safeService = Math.max(1, parseInt(serviceTime, 10) || 10);
-    var queueDurationSecs = safeAhead * safeService * 60;
-    var countdownAnchorKey = "douri_cd_anchor_" + booking.id + "_" + safeAhead + "_" + safeService;
+    var todayStr = getTodayStr();
+    var isFutureOrPreOpen = (booking && booking.date && booking.date > todayStr) || !isBookingEligibleForLiveTurn(booking, startTimeStr);
 
+    var countdownAnchorKey = "douri_cd_anchor_" + booking.id + "_" + safeAhead + "_" + safeService;
     var storedAnchor = null;
     try {
         storedAnchor = localStorage.getItem(countdownAnchorKey);
     } catch (e) {}
 
     var anchorEndMs = null;
-    if (storedAnchor) {
-        anchorEndMs = parseInt(storedAnchor, 10);
-    }
-    if (!anchorEndMs || isNaN(anchorEndMs) || anchorEndMs <= Date.now()) {
-        anchorEndMs = Date.now() + queueDurationSecs * 1000;
-        try {
-            localStorage.setItem(countdownAnchorKey, String(anchorEndMs));
-        } catch (e) {}
+    if (!isFutureOrPreOpen) {
+        if (storedAnchor) {
+            anchorEndMs = parseInt(storedAnchor, 10);
+        }
+        var queueDurationSecs = safeAhead * safeService * 60;
+        if (!anchorEndMs || isNaN(anchorEndMs) || anchorEndMs <= Date.now()) {
+            anchorEndMs = Date.now() + queueDurationSecs * 1000;
+            try {
+                localStorage.setItem(countdownAnchorKey, String(anchorEndMs));
+            } catch (e) {}
+        }
     }
 
     var updateFn = function() {
@@ -1326,8 +1353,13 @@ function startTicketCountdownUpdater(booking, peopleAhead, serviceTime, startTim
             return;
         }
 
-        var diffMs = anchorEndMs - Date.now();
-        if (diffMs < 0) diffMs = 0;
+        var diffMs = 0;
+        if (isFutureOrPreOpen) {
+            var targetMs = computeTargetAppointmentTimeMs(booking, safeAhead, safeService, startTimeStr);
+            diffMs = targetMs ? Math.max(0, targetMs - Date.now()) : 0;
+        } else {
+            diffMs = anchorEndMs ? Math.max(0, anchorEndMs - Date.now()) : 0;
+        }
 
         var totalSecs = Math.floor(diffMs / 1000);
         var hrs = String(Math.floor(totalSecs / 3600)).padStart(2, "0");
