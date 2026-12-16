@@ -611,18 +611,18 @@ function fetchBookingDayCountsForMonth(year, monthZeroBased) {
     var startDate = prefix + "01";
     var endDate = prefix + "31";
 
-    db.collection("bookings")
-        .where("doctorId", "==", selectedDoctor.id)
-        .where("clinicIndex", "==", selectedClinicIndex)
-        .where("date", ">=", startDate)
-        .where("date", "<=", endDate)
+    var idPrefix = selectedDoctor.id + "_" + selectedClinicIndex + "_" + prefix;
+    db.collection("queues")
+        .orderBy(firebase.firestore.FieldPath.documentId())
+        .startAt(idPrefix + "01")
+        .endAt(idPrefix + "31")
         .get()
         .then(function(snap) {
             var counts = {};
             snap.forEach(function(doc) {
                 var d = doc.data();
-                if (d && d.status !== "cancelled" && d.date) {
-                    counts[d.date] = (counts[d.date] || 0) + 1;
+                if (d && d.date) {
+                    counts[d.date] = parseInt(d.count, 10) || 0;
                 }
             });
             bookingDayCounts = counts;
@@ -707,12 +707,19 @@ function selectBookingCalendarDay(ymd) {
     renderCustomBookingCalendar();
 }
 
-function generateSecretCode12() {
+function generateSecretCode() {
+    var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var bytes = new Uint8Array(20);
+    window.crypto.getRandomValues(bytes);
     var code = "";
-    for (var i = 0; i < 12; i++) {
-        code += Math.floor(Math.random() * 10);
+    for (var i = 0; i < bytes.length; i++) {
+        code += alphabet.charAt(bytes[i] & 31);
     }
     return code;
+}
+
+function makeQueueId(doctorId, clinicIdx, dateStr) {
+    return doctorId + "_" + clinicIdx + "_" + dateStr;
 }
 
 function confirmBooking() {
@@ -747,15 +754,19 @@ function confirmBooking() {
 
     var capacity = getDailyCapacityForClinic(selectedClinic);
     var doctorRef = db.collection("doctors").doc(selectedDoctor.id);
-    var newBookingRef = db.collection("bookings").doc();
+    var queueRef = db.collection("queues").doc(makeQueueId(selectedDoctor.id, selectedClinicIndex, chosenDate));
+    var secretCode = generateSecretCode();
+    var newBookingRef = db.collection("bookings").doc(secretCode);
 
     db.runTransaction(function(transaction) {
-        return transaction.get(doctorRef).then(function(docSnap) {
+        return Promise.all([transaction.get(doctorRef), transaction.get(queueRef)]).then(function(results) {
+            var docSnap = results[0];
+            var queueSnap = results[1];
             if (!docSnap.exists) {
                 throw new Error("CLINIC_NOT_FOUND");
             }
             var docData = docSnap.data() || {};
-            var clinics = Array.isArray(docData.clinics) ? docData.clinics.slice() : [];
+            var clinics = Array.isArray(docData.clinics) ? docData.clinics : [];
             var targetClinic = clinics[selectedClinicIndex];
             if (!targetClinic) {
                 throw new Error("CLINIC_NOT_FOUND");
@@ -764,22 +775,16 @@ function confirmBooking() {
                 throw new Error("CLINIC_CLOSED");
             }
 
-            var dailyCounters = Object.assign({}, targetClinic.dailyCounters || {});
-            var currentCount = parseInt(dailyCounters[chosenDate] || 0, 10) || 0;
+            var q = queueSnap.exists ? (queueSnap.data() || {}) : null;
+            var currentCount = q ? (parseInt(q.count, 10) || 0) : 0;
             if (currentCount >= capacity) {
                 throw new Error("QUOTA_FULL");
             }
 
-            var nextTicket = currentCount + 1;
-            var nextSerial = (parseInt(targetClinic.serialNumber || 0, 10) || 0) + 1;
+            var nextTicket = (q ? (parseInt(q.lastTicket, 10) || 0) : 0) + 1;
+            var active = (q && Array.isArray(q.activeTickets)) ? q.activeTickets.slice() : [];
+            active.push(nextTicket);
 
-            dailyCounters[chosenDate] = nextTicket;
-            clinics[selectedClinicIndex] = Object.assign({}, targetClinic, {
-                dailyCounters: dailyCounters,
-                serialNumber: nextSerial
-            });
-
-            var secretCode = generateSecretCode12();
             var bookingPayload = {
                 doctorId: selectedDoctor.id,
                 doctorName: selectedDoctor.name || "",
@@ -796,16 +801,33 @@ function confirmBooking() {
                 endTime: targetClinic.endTime || "17:00",
                 serviceTime: parseInt(targetClinic.serviceTime, 10) || 10,
                 date: chosenDate,
-                patientName: patientName,
-                patientPhone: patientPhone,
+                patientName: patientName.slice(0, 80),
+                patientPhone: patientPhone.slice(0, 30),
                 ticketNumber: nextTicket,
-                serialNumber: nextSerial,
+                serialNumber: nextTicket,
                 secretCode: secretCode,
                 status: "waiting",
                 createdAt: firebase.firestore.FieldValue.serverTimestamp()
             };
 
-            transaction.update(doctorRef, { clinics: clinics });
+            if (q) {
+                transaction.update(queueRef, {
+                    count: currentCount + 1,
+                    lastTicket: nextTicket,
+                    activeTickets: active,
+                    lastBookingId: secretCode
+                });
+            } else {
+                transaction.set(queueRef, {
+                    doctorId: selectedDoctor.id,
+                    clinicIndex: selectedClinicIndex,
+                    date: chosenDate,
+                    count: 1,
+                    lastTicket: 1,
+                    activeTickets: [1],
+                    lastBookingId: secretCode
+                });
+            }
             transaction.set(newBookingRef, bookingPayload);
 
             return {
@@ -1021,22 +1043,25 @@ function restoreBookingByCode() {
     var trimmed = code.trim();
     if (!trimmed) return;
 
-    db.collection("bookings")
-        .where("secretCode", "==", trimmed)
-        .limit(1)
+    var normalized = trimmed.replace(/[\s-]/g, "").toUpperCase();
+    if (!/^[A-Z0-9]{20}$/.test(normalized)) {
+        alert(t("invalid_booking"));
+        return;
+    }
+
+    db.collection("bookings").doc(normalized)
         .get()
-        .then(function(snap) {
-            if (snap.empty) {
+        .then(function(docSnap) {
+            if (!docSnap.exists) {
                 alert(t("invalid_booking"));
                 return;
             }
-            var docSnap = snap.docs[0];
             var data = docSnap.data();
             if (!data || data.status === "done" || data.status === "cancelled") {
                 alert(t("invalid_booking"));
                 return;
             }
-            saveBookingToLocalStorage(docSnap.id, data.secretCode || trimmed);
+            saveBookingToLocalStorage(docSnap.id, data.secretCode || normalized);
             updateActiveBookingBanner();
             openTicketView(docSnap.id);
         })
@@ -1178,7 +1203,7 @@ function renderTicketBaseDetails(b) {
     if (numEl) numEl.innerText = "#" + (b.ticketNumber || "-");
     if (patientEl) patientEl.innerText = b.patientName || "";
     if (dateEl) dateEl.innerText = t("appointment_date") + " " + (b.date || "");
-    if (refEl) refEl.innerText = b.id || "";
+    if (refEl) refEl.innerText = (b.id || "").slice(0, 6);
     if (secretEl) secretEl.innerText = b.secretCode || "-";
     if (credsBox) credsBox.classList.remove("hidden");
 }
@@ -1212,11 +1237,9 @@ function attachTicketQueueAndDoctorListeners(booking) {
         var startTimeStr = (latestClinicObj && latestClinicObj.startTime) || booking.startTime || "09:00";
 
         var peopleAhead = 0;
-        latestQueueDocs.forEach(function(item) {
-            if (item.id === booking.id) return;
-            if (item.status === "done" || item.status === "cancelled") return;
-            var otherNum = parseInt(item.ticketNumber, 10) || 0;
-            if (otherNum < myTicketNum) {
+        latestQueueDocs.forEach(function(num) {
+            var otherNum = parseInt(num, 10) || 0;
+            if (otherNum > 0 && otherNum < myTicketNum) {
                 peopleAhead++;
             }
         });
@@ -1278,19 +1301,14 @@ function attachTicketQueueAndDoctorListeners(booking) {
         startTicketCountdownUpdater(booking, peopleAhead, serviceTime, startTimeStr, isYourTurnNow);
     };
 
-    unsubscribeTicketQueue = db.collection("bookings")
-        .where("doctorId", "==", booking.doctorId)
-        .where("clinicIndex", "==", clinicIdx)
-        .where("date", "==", booking.date)
+    unsubscribeTicketQueue = db.collection("queues")
+        .doc(makeQueueId(booking.doctorId, clinicIdx, booking.date))
         .onSnapshot(function(snap) {
-            var arr = [];
-            snap.forEach(function(d) {
-                var obj = d.data();
-                obj.id = d.id;
-                arr.push(obj);
-            });
-            latestQueueDocs = arr;
+            var qData = snap.exists ? (snap.data() || {}) : {};
+            latestQueueDocs = Array.isArray(qData.activeTickets) ? qData.activeTickets : [];
             recomputeTicketMetrics();
+        }, function(err) {
+            console.error(err);
         });
 
     if (booking.doctorId) {
@@ -1465,7 +1483,33 @@ function cancelCurrentTicket() {
     if (!confirm(t("confirm_cancel_booking"))) return;
 
     var bookingId = currentTicketBookingId;
-    db.collection("bookings").doc(bookingId).update({ status: "cancelled" }).then(function() {
+    var bookingRef = db.collection("bookings").doc(bookingId);
+
+    db.runTransaction(function(transaction) {
+        return transaction.get(bookingRef).then(function(bSnap) {
+            if (!bSnap.exists) {
+                throw new Error("NOT_FOUND");
+            }
+            var b = bSnap.data() || {};
+            if (b.status !== "waiting" && b.status !== "serving") {
+                throw new Error("NOT_CANCELLABLE");
+            }
+            var queueRef = db.collection("queues").doc(makeQueueId(b.doctorId, b.clinicIndex, b.date));
+            return transaction.get(queueRef).then(function(qSnap) {
+                transaction.update(bookingRef, { status: "cancelled" });
+                var q = qSnap.exists ? (qSnap.data() || {}) : null;
+                var ticket = parseInt(b.ticketNumber, 10) || 0;
+                var active = (q && Array.isArray(q.activeTickets)) ? q.activeTickets : [];
+                if (q && active.indexOf(ticket) !== -1 && (parseInt(q.count, 10) || 0) > 0) {
+                    transaction.update(queueRef, {
+                        activeTickets: active.filter(function(n) { return n !== ticket; }),
+                        count: (parseInt(q.count, 10) || 0) - 1,
+                        lastBookingId: bookingId
+                    });
+                }
+            });
+        });
+    }).then(function() {
         removeBookingFromLocalStorage(bookingId);
         alert(t("booking_cancelled"));
         goBackToSearch();
@@ -1519,7 +1563,11 @@ function loginDoctor() {
     auth.signInWithEmailAndPassword(email, password).then(function(cred) {
         var uid = cred.user.uid;
         return db.collection("doctors").doc(uid).get().then(function(docSnap) {
-            if (!docSnap.exists || (docSnap.data() && docSnap.data().isDeleted === true)) {
+            if (!docSnap.exists) {
+                alert(t("err_invalid_activation_code"));
+                return auth.signOut();
+            }
+            if (docSnap.data() && docSnap.data().isDeleted === true) {
                 var reactivate = confirm(t("confirm_reactivate_account"));
                 if (!reactivate) {
                     return auth.signOut();
@@ -1748,13 +1796,17 @@ function registerAndSaveDoctor() {
         });
     }
 
-    db.collection("activationCodes").where("code", "==", activationCode).limit(1).get().then(function(codeSnap) {
-        if (codeSnap.empty) {
+    if (!activationCode || activationCode.indexOf("/") !== -1) {
+        alert(t("err_invalid_activation_code"));
+        return;
+    }
+
+    db.collection("activationCodes").doc(activationCode).get().then(function(codeDoc) {
+        if (!codeDoc.exists) {
             alert(t("err_invalid_activation_code"));
             return;
         }
 
-        var codeDoc = codeSnap.docs[0];
         var codeData = codeDoc.data() || {};
         if (codeData.used === true) {
             alert(t("err_invalid_activation_code"));
@@ -1766,6 +1818,7 @@ function registerAndSaveDoctor() {
             return consumeActivationCode(codeDoc.id, uid).then(function() {
                 return db.collection("doctors").doc(uid).set({
                     ownerUid: uid,
+                    activationCodeId: codeDoc.id,
                     email: email,
                     name: name,
                     specialty: specialty,
@@ -1788,6 +1841,7 @@ function registerAndSaveDoctor() {
                         return consumeActivationCode(codeDoc.id, uid).then(function() {
                             return db.collection("doctors").doc(uid).set({
                                 ownerUid: uid,
+                                activationCodeId: codeDoc.id,
                                 email: email,
                                 name: name,
                                 specialty: specialty,
