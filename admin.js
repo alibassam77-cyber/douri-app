@@ -248,8 +248,38 @@ function listenToQueue() {
             list = sortQueueForDoctorView(list);
             currentQueueDocs = list;
             renderQueueDashboard(list);
+            publishQueueSnapshot(list);
         }, function(err) {
             console.error(err);
+        });
+}
+
+var lastPublishedQueueKey = null;
+
+function getQueueDocId(doctorId, clinicIdx, dateStr) {
+    return doctorId + "_" + clinicIdx + "_" + dateStr;
+}
+
+// Keeps the public queue document (ticket numbers only, no personal data) in sync
+// with the real bookings, which only the doctor can read.
+function publishQueueSnapshot(list) {
+    if (!currentDoctorId) return;
+    var active = list
+        .filter(function(b) { return b && (b.status === "waiting" || b.status === "serving"); })
+        .map(function(b) { return parseInt(b.ticketNumber, 10) || 0; })
+        .filter(function(n) { return n > 0; })
+        .sort(function(a, b) { return a - b; });
+
+    var key = currentDoctorId + "|" + selectedClinicIndex + "|" + currentDateStr + "|" + active.join(",");
+    if (key === lastPublishedQueueKey) return;
+    lastPublishedQueueKey = key;
+
+    db.collection("queues")
+        .doc(getQueueDocId(currentDoctorId, selectedClinicIndex, currentDateStr))
+        .update({ activeTickets: active })
+        .catch(function(err) {
+            lastPublishedQueueKey = null;
+            if (!err || err.code !== "not-found") console.error(err);
         });
 }
 
@@ -418,66 +448,24 @@ function callPatient(bookingId) {
 function callNextPatient() {
     if (!validateCallingAllowedForSelectedDate()) return;
 
-    var orderedSnapshot = getOrderedActiveQueue();
-    var nextCandidate = orderedSnapshot.find(function(b) { return b.status === "waiting"; });
-    if (!nextCandidate) {
+    var ordered = getOrderedActiveQueue();
+    var currentServing = ordered.find(function(b) { return b.status === "serving"; });
+    if (currentServing) {
+        alert(
+            getCurrentLang() === "en"
+                ? "Please press (Finish) for the current patient first before calling the next patient."
+                : "يجب أولاً الضغط على (إنهاء الكشف) للمريض الحالي قبل نداء المريض التالي."
+        );
+        return;
+    }
+
+    var nextWaiting = ordered.find(function(b) { return b.status === "waiting"; });
+    if (!nextWaiting) {
         alert(t("err_no_waiting_patients"));
         return;
     }
 
-    var nextDocRef = db.collection("bookings").doc(nextCandidate.id);
-
-    db.runTransaction(function(transaction) {
-        var query = db.collection("bookings")
-            .where("doctorId", "==", currentDoctorId)
-            .where("clinicIndex", "==", selectedClinicIndex)
-            .where("date", "==", currentDateStr);
-
-        return transaction.get(query).then(function(snap) {
-            var docs = [];
-            snap.forEach(function(d) {
-                var item = d.data();
-                item.id = d.id;
-                item._ref = d.ref;
-                docs.push(item);
-            });
-
-            var active = docs
-                .filter(function(b) { return b && b.status !== "cancelled"; })
-                .sort(function(a, b) {
-                    var ta = parseInt(a.ticketNumber, 10) || 0;
-                    var tb = parseInt(b.ticketNumber, 10) || 0;
-                    if (ta !== tb) return ta - tb;
-                    var sa = parseInt(a.serialNumber, 10) || 0;
-                    var sb = parseInt(b.serialNumber, 10) || 0;
-                    return sa - sb;
-                });
-
-            var currentServing = active.find(function(b) { return b.status === "serving"; });
-            if (currentServing) {
-                return { outcome: "ALREADY_SERVING" };
-            }
-
-            var nextWaiting = active.find(function(b) { return b.status === "waiting"; });
-            if (!nextWaiting) {
-                return { outcome: "NO_WAITING" };
-            }
-
-            transaction.update(nextWaiting._ref || nextDocRef, { status: "serving" });
-            return { outcome: "CALLED" };
-        });
-    }).then(function(result) {
-        if (!result) return;
-        if (result.outcome === "ALREADY_SERVING") {
-            alert(
-                getCurrentLang() === "en"
-                    ? "Please press (Finish) for the current patient first before calling the next patient."
-                    : "يجب أولاً الضغط على (إنهاء الكشف) للمريض الحالي قبل نداء المريض التالي."
-            );
-        } else if (result.outcome === "NO_WAITING") {
-            alert(t("err_no_waiting_patients"));
-        }
-    }).catch(function(err) {
+    db.collection("bookings").doc(nextWaiting.id).update({ status: "serving" }).catch(function(err) {
         console.error(err);
     });
 }
@@ -515,12 +503,26 @@ function deferPatient(bookingId) {
         if (num > maxTicket) maxTicket = num;
     });
 
-    var newTicketNum = maxTicket + 1;
+    var bookingRef = db.collection("bookings").doc(bookingId);
+    var queueRef = db.collection("queues").doc(getQueueDocId(currentDoctorId, selectedClinicIndex, currentDateStr));
 
-    db.collection("bookings").doc(bookingId).update({
-        status: "waiting",
-        deferredAt: firebase.firestore.FieldValue.serverTimestamp(),
-        ticketNumber: newTicketNum
+    db.runTransaction(function(transaction) {
+        return transaction.get(queueRef).then(function(qSnap) {
+            var lastTicket = qSnap.exists ? (parseInt((qSnap.data() || {}).lastTicket, 10) || 0) : 0;
+            var newTicketNum = Math.max(lastTicket, maxTicket) + 1;
+
+            transaction.update(bookingRef, {
+                status: "waiting",
+                deferredAt: firebase.firestore.FieldValue.serverTimestamp(),
+                ticketNumber: newTicketNum
+            });
+            transaction.set(queueRef, {
+                doctorId: currentDoctorId,
+                clinicIndex: selectedClinicIndex,
+                date: currentDateStr,
+                lastTicket: newTicketNum
+            }, { merge: true });
+        });
     }).catch(function(err) {
         console.error(err);
     });
@@ -1291,7 +1293,22 @@ function deleteBookingsForClinic(doctorId, clinicIdx) {
             var docs = [];
             snap.forEach(function(doc) { docs.push(doc); });
             return deleteDocsInBatches(docs, 400);
+        })
+        .then(function() {
+            return deleteQueuesFor(doctorId, clinicIdx);
         });
+}
+
+function deleteQueuesFor(doctorId, clinicIdx) {
+    var q = db.collection("queues").where("doctorId", "==", doctorId);
+    if (clinicIdx !== undefined && clinicIdx !== null) {
+        q = q.where("clinicIndex", "==", clinicIdx);
+    }
+    return q.get().then(function(snap) {
+        var docs = [];
+        snap.forEach(function(doc) { docs.push(doc); });
+        return deleteDocsInBatches(docs, 400);
+    });
 }
 
 function deleteAllBookingsForDoctor(doctorId) {
@@ -1302,6 +1319,9 @@ function deleteAllBookingsForDoctor(doctorId) {
             var docs = [];
             snap.forEach(function(doc) { docs.push(doc); });
             return deleteDocsInBatches(docs, 400);
+        })
+        .then(function() {
+            return deleteQueuesFor(doctorId);
         });
 }
 
