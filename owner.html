@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>لوحة المالك - دوري</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .owner-wrap { max-width: 860px; margin: 0 auto; padding: 16px; }
+        .owner-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 18px; margin-bottom: 16px; }
+        .owner-card h2 { margin: 0 0 12px; font-size: 18px; }
+        .owner-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+        .owner-card input, .owner-card select { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font-size: 15px; font-family: inherit; }
+        .owner-card input.grow { flex: 1; min-width: 200px; }
+        .owner-btn { padding: 10px 16px; border: none; border-radius: 10px; background: var(--primary); color: #fff; font-size: 15px; font-family: inherit; cursor: pointer; }
+        .owner-btn:hover { background: var(--primary-hover); }
+        .owner-btn.light { background: transparent; color: var(--text); border: 1px solid var(--border); }
+        .owner-btn.danger { background: var(--danger); }
+        .owner-btn:disabled { opacity: .6; cursor: default; }
+        .owner-result { margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--bg); border: 1px dashed var(--border); }
+        .owner-code { font-family: monospace; font-size: 20px; letter-spacing: 1px; direction: ltr; display: inline-block; font-weight: 700; }
+        .owner-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .owner-table th, .owner-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: start; }
+        .owner-table .ltr { direction: ltr; font-family: monospace; }
+        .tag-ok { color: #166534; font-weight: 700; }
+        .tag-warn { color: #b45309; font-weight: 700; }
+        .tag-bad { color: var(--danger); font-weight: 700; }
+        .owner-muted { color: var(--text-muted); font-size: 13px; }
+        .table-scroll { overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <div class="owner-wrap">
+        <h1 style="font-size:22px;">لوحة المالك</h1>
+
+        <div id="loginCard" class="owner-card" style="display:none;">
+            <h2>تسجيل الدخول</h2>
+            <div class="owner-row">
+                <input id="ownerEmail" class="grow" type="email" placeholder="البريد الإلكتروني" autocomplete="username" dir="ltr">
+            </div>
+            <div class="owner-row">
+                <input id="ownerPassword" class="grow" type="password" placeholder="كلمة المرور" autocomplete="current-password" dir="ltr">
+            </div>
+            <button type="button" class="owner-btn" onclick="ownerLogin()">دخول</button>
+            <p id="loginMsg" class="owner-muted" style="color:var(--danger);"></p>
+        </div>
+
+        <div id="panel" style="display:none;">
+            <div class="owner-row" style="justify-content:space-between;">
+                <span class="owner-muted" id="ownerEmailLabel"></span>
+                <button type="button" class="owner-btn light" onclick="ownerLogout()">خروج</button>
+            </div>
+
+            <div class="owner-card">
+                <h2>1) رمز تسجيل طبيب جديد</h2>
+                <div class="owner-row">
+                    <label for="newCodeDays">مدة الترخيص:</label>
+                    <select id="newCodeDays">
+                        <option value="180">6 أشهر</option>
+                        <option value="365">سنة</option>
+                        <option value="730">سنتان</option>
+                        <option value="1095">3 سنوات</option>
+                    </select>
+                    <button type="button" class="owner-btn" id="genBtn" onclick="generateRegistrationCode()">إنشاء رمز</button>
+                </div>
+                <div id="genResult" class="owner-result" style="display:none;"></div>
+            </div>
+
+            <div class="owner-card">
+                <h2>2) تجديد ترخيص عيادة</h2>
+                <div class="owner-row">
+                    <input id="renewCode" class="grow" type="text" placeholder="الصق كود ترخيص العيادة" dir="ltr" autocomplete="off">
+                    <button type="button" class="owner-btn light" onclick="findLicenseByCode()">بحث</button>
+                </div>
+                <div id="renewInfo" class="owner-result" style="display:none;"></div>
+                <div id="renewActions" class="owner-row" style="display:none; margin-top:10px;">
+                    <label for="renewDays">مدة التجديد:</label>
+                    <select id="renewDays">
+                        <option value="180">6 أشهر</option>
+                        <option value="365">سنة</option>
+                        <option value="730">سنتان</option>
+                        <option value="1095">3 سنوات</option>
+                    </select>
+                    <button type="button" class="owner-btn" id="renewBtn" onclick="renewLicense()">تجديد الترخيص</button>
+                </div>
+                <p id="renewMsg" class="owner-muted"></p>
+            </div>
+
+            <div class="owner-card">
+                <h2>التراخيص الحالية</h2>
+                <div class="table-scroll"><table class="owner-table">
+                    <thead><tr><th>الطبيب</th><th>كود الترخيص</th><th>ينتهي</th><th>الحالة</th></tr></thead>
+                    <tbody id="licensesBody"></tbody>
+                </table></div>
+            </div>
+
+            <div class="owner-card">
+                <h2>رموز التسجيل</h2>
+                <div class="table-scroll"><table class="owner-table">
+                    <thead><tr><th>الرمز</th><th>المدة</th><th>الحالة</th><th></th></tr></thead>
+                    <tbody id="codesBody"></tbody>
+                </table></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="owner.js"></script>
+</body>
+</html>
