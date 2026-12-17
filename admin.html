@@ -37,6 +37,24 @@
     </header>
 
     <main class="container no-print">
+        <div id="licenseBox" style="display:none; margin-bottom:14px; padding:14px 16px; border-radius:12px; border:1px solid var(--border); background:var(--card-bg); box-shadow:var(--shadow);">
+            <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;">
+                <div>
+                    <div style="font-size:13px; color:var(--text-muted);" data-i18n="license_code_label">كود ترخيص العيادة</div>
+                    <strong id="licenseCodeText" dir="ltr" style="font-size:18px; letter-spacing:1px;">-</strong>
+                    <button type="button" class="btn-outline" style="margin-inline-start:8px; padding:4px 10px;" onclick="copyLicenseCode()">
+                        <i class="fa-regular fa-copy"></i> <span id="licenseCopyLabel" data-i18n="license_copy_btn">نسخ</span>
+                    </button>
+                </div>
+                <div>
+                    <div style="font-size:13px; color:var(--text-muted);" data-i18n="license_expires_label">ينتهي الترخيص في</div>
+                    <strong id="licenseExpiryText">-</strong>
+                    <span id="licenseDaysText" style="font-size:13px; margin-inline-start:6px;"></span>
+                </div>
+            </div>
+            <p id="licenseMessage" style="display:none; margin:10px 0 0; font-size:14px; font-weight:600;"></p>
+        </div>
+
         <div class="admin-controls-bar">
             <div>
                 <label for="clinicSelector" data-i18n="select_clinic_label">اختر العيادة:</label>
