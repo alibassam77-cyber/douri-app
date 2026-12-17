@@ -1,5 +1,14 @@
 var translations = {
     ar: {
+        license_title: 'ترخيص العيادة',
+        license_code_label: 'كود ترخيص العيادة',
+        license_expires_label: 'ينتهي الترخيص في',
+        license_days_unit: 'يوم متبقٍ',
+        license_expired_msg: 'انتهى ترخيص عيادتك، وهي الآن مخفية عن المرضى. أرسل كود الترخيص إلى المالك للتجديد.',
+        license_expiring_msg: 'سينتهي ترخيصك قريباً. أرسل كود الترخيص إلى المالك للتجديد.',
+        license_missing_msg: 'لا يوجد ترخيص لهذا الحساب. تواصل مع المالك.',
+        license_copy_btn: 'نسخ',
+        license_copied: 'تم النسخ',
         app_title: 'عيادة',
         app_subtitle: 'نظام حجز وطوابير العيادات',
         my_bookings_btn: 'حجوزاتي',
@@ -208,6 +217,15 @@ var translations = {
         err_delete_clinic_failed: 'حدث خطأ أثناء حذف العيادة.'
     },
     en: {
+        license_title: 'Clinic License',
+        license_code_label: 'Clinic license code',
+        license_expires_label: 'License expires on',
+        license_days_unit: 'days left',
+        license_expired_msg: 'Your clinic license has expired and your clinic is hidden from patients. Send the license code to the owner to renew.',
+        license_expiring_msg: 'Your license will expire soon. Send the license code to the owner to renew.',
+        license_missing_msg: 'No license found for this account. Please contact the owner.',
+        license_copy_btn: 'Copy',
+        license_copied: 'Copied',
         app_title: 'Clinic',
         app_subtitle: 'Clinic Booking & Queue System',
         my_bookings_btn: 'My Bookings',
@@ -434,6 +452,7 @@ function toggleLanguage() {
     var nextLang = getCurrentLang() === 'ar' ? 'en' : 'ar';
     localStorage.setItem('douri_lang', nextLang);
     applyLanguage();
+    if (typeof renderLicenseBox === 'function') renderLicenseBox();
     if (typeof updateNearestButtonLabel === 'function') {
         updateNearestButtonLabel();
     }
