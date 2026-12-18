@@ -1429,12 +1429,19 @@ function initAdminPage() {
     auth.onAuthStateChanged(function(user) {
         ensureAdminDateInitialized();
         if (!user) {
+            alert("رمز التشخيص: NO_USER\nلم يتم العثور على جلسة دخول في هذه الصفحة.");
             window.location.href = "index.html";
             return;
         }
         currentDoctorId = user.uid;
         db.collection("doctors").doc(user.uid).get().then(function(docSnap) {
-            if (!docSnap.exists || (docSnap.data() && docSnap.data().isDeleted === true)) {
+            if (!docSnap.exists) {
+                alert("رمز التشخيص: NO_DOCTOR_DOC\nلا يوجد سجل طبيب لهذا الحساب (uid: " + user.uid + ").");
+                window.location.href = "index.html";
+                return;
+            }
+            if (docSnap.data() && docSnap.data().isDeleted === true) {
+                alert("رمز التشخيص: DOCTOR_DELETED\nهذا الحساب محذوف.");
                 window.location.href = "index.html";
                 return;
             }
@@ -1447,7 +1454,7 @@ function initAdminPage() {
             watchLicense(user.uid);
         }).catch(function(err) {
             console.error(err);
-            alert(t("err_fetch_db"));
+            alert(t("err_fetch_db") + "\n(" + (err && err.code ? err.code : String(err)) + ")");
         });
     });
 }
