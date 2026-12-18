@@ -293,15 +293,49 @@ function showDoctorsLoadError() {
     }
 }
 
+function generateLicenseCode() {
+    var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var bytes = new Uint8Array(12);
+    window.crypto.getRandomValues(bytes);
+    var raw = "";
+    for (var i = 0; i < bytes.length; i++) {
+        raw += alphabet.charAt(bytes[i] & 31);
+    }
+    return raw.slice(0, 4) + "-" + raw.slice(4, 8) + "-" + raw.slice(8, 12);
+}
+
+function createLicenseForDoctor(uid, codeId, days) {
+    var licRef = db.collection("licenses").doc(uid);
+    return licRef.get().then(function(snap) {
+        if (snap.exists) return;
+        var expires = new Date(Date.now() + days * 86400000);
+        return licRef.set({
+            expiresAt: firebase.firestore.Timestamp.fromDate(expires),
+            licenseCode: generateLicenseCode(),
+            activationCodeId: codeId
+        });
+    });
+}
+
 function loadDoctors() {
     renderSkeletons();
     try {
-        db.collection("doctors").get().then(function(snapshot) {
+        Promise.all([db.collection("doctors").get(), db.collection("licenses").get()]).then(function(results) {
             try {
+                var snapshot = results[0];
+                var validLicenses = {};
+                var nowMs = Date.now();
+                results[1].forEach(function(licDoc) {
+                    var lic = licDoc.data();
+                    if (lic && lic.expiresAt && typeof lic.expiresAt.toMillis === "function" && lic.expiresAt.toMillis() > nowMs) {
+                        validLicenses[licDoc.id] = true;
+                    }
+                });
                 var list = [];
                 snapshot.forEach(function(doc) {
                     var data = doc.data();
                     if (!data || data.isDeleted === true) return;
+                    if (!validLicenses[doc.id]) return;
                     data.id = doc.id;
                     list.push(data);
                 });
@@ -1796,6 +1830,7 @@ function registerAndSaveDoctor() {
         });
     }
 
+    activationCode = String(activationCode || "").trim().toUpperCase();
     if (!activationCode || activationCode.indexOf("/") !== -1) {
         alert(t("err_invalid_activation_code"));
         return;
@@ -1808,6 +1843,11 @@ function registerAndSaveDoctor() {
         }
 
         var codeData = codeDoc.data() || {};
+        var codeDays = parseInt(codeData.days, 10);
+        if (!(codeDays >= 7)) {
+            alert(t("err_invalid_activation_code"));
+            return;
+        }
         if (codeData.used === true) {
             alert(t("err_invalid_activation_code"));
             return;
@@ -1816,6 +1856,8 @@ function registerAndSaveDoctor() {
         auth.createUserWithEmailAndPassword(email, password).then(function(cred) {
             var uid = cred.user.uid;
             return consumeActivationCode(codeDoc.id, uid).then(function() {
+                return createLicenseForDoctor(uid, codeDoc.id, codeDays);
+            }).then(function() {
                 return db.collection("doctors").doc(uid).set({
                     ownerUid: uid,
                     activationCodeId: codeDoc.id,
@@ -1839,6 +1881,8 @@ function registerAndSaveDoctor() {
                             return auth.signOut();
                         }
                         return consumeActivationCode(codeDoc.id, uid).then(function() {
+                            return createLicenseForDoctor(uid, codeDoc.id, codeDays);
+                        }).then(function() {
                             return db.collection("doctors").doc(uid).set({
                                 ownerUid: uid,
                                 activationCodeId: codeDoc.id,
