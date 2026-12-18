@@ -1,281 +1,520 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>عيادة - نظام حجز وطوابير العيادات</title>
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-</head>
-<body>
-    <header class="app-header">
-        <div class="header-inner">
-            <div class="brand-box">
-                <i class="fa-solid fa-hospital-user brand-icon"></i>
-                <div>
-                    <h1 class="app-title" data-i18n="app_title">عيادة</h1>
-                    <p class="app-subtitle" data-i18n="app_subtitle">نظام حجز وطوابير العيادات</p>
-                </div>
-            </div>
-            <div class="header-actions">
-                <button type="button" class="btn-outline" onclick="showMyBookingsView()">
-                    <i class="fa-solid fa-ticket"></i> <span data-i18n="my_bookings_btn">حجوزاتي</span>
-                </button>
-                <button type="button" class="btn-outline" onclick="restoreBookingByCode()">
-                    <i class="fa-solid fa-key"></i> <span data-i18n="restore_btn">استعادة بالرمز السري</span>
-                </button>
-                <button type="button" class="btn-primary" onclick="openDoctorModal()">
-                    <i class="fa-solid fa-user-doctor"></i> <span data-i18n="doctors_portal_btn">الأطباء</span>
-                </button>
-                <button type="button" id="langToggle" class="btn-outline" onclick="toggleLanguage()">EN</button>
-                <button type="button" id="themeToggle" class="btn-icon" onclick="toggleTheme()" aria-label="تبديل المظهر" data-i18n-aria="theme_aria_label">
-                    <i class="fa-solid fa-moon"></i>
-                </button>
-            </div>
-        </div>
-    </header>
+var translations = {
+    ar: {
+        license_title: 'ترخيص العيادة',
+        license_code_label: 'كود ترخيص العيادة',
+        license_expires_label: 'ينتهي الترخيص في',
+        license_days_unit: 'يوم متبقٍ',
+        license_expired_msg: 'انتهى ترخيص عيادتك، وهي الآن مخفية عن المرضى. أرسل كود الترخيص إلى المالك للتجديد.',
+        license_expiring_msg: 'سينتهي ترخيصك قريباً. أرسل كود الترخيص إلى المالك للتجديد.',
+        license_missing_msg: 'لا يوجد ترخيص لهذا الحساب. تواصل مع المالك.',
+        license_copy_btn: 'نسخ',
+        license_copied: 'تم النسخ',
+        app_title: 'عيادة',
+        app_subtitle: 'نظام حجز وطوابير العيادات',
+        my_bookings_btn: 'حجوزاتي',
+        restore_btn: 'استعادة بالرمز السري',
+        doctors_portal_btn: 'الأطباء',
+        lang_btn: 'EN',
+        theme_aria_label: 'تبديل المظهر',
+        search_placeholder: 'ابحث باسم الطبيب أو التخصص...',
+        city_placeholder: 'اختر أو اكتب المدينة...',
+        nearest_btn: 'الأقرب إليّ',
+        nearest_active_btn: 'مرتب حسب الأقرب',
+        distance_km: 'يبعد {km} كم',
+        distance_m: 'يبعد {m} م',
+        my_bookings_title: 'حجوزاتي النشطة',
+        back_to_search: 'العودة للبحث',
+        ticket_title: 'تذكرة الحجز',
+        back_btn: 'رجوع',
+        your_ticket_label: 'رقم دورك',
+        people_ahead_label: 'أمامك',
+        wait_time_label: 'الانتظار التقريبي (دقائق)',
+        eta_label: 'موعدك المتوقع',
+        countdown_label: 'العد التنازلي للموعد',
+        booking_ref_label: 'رقم الحجز:',
+        booking_secret_label: 'الرمز السري:',
+        copy_secret_btn: 'نسخ الرمز السري',
+        share_whatsapp_btn: 'إرسال عبر واتساب',
+        share_ticket_btn: 'مشاركة التذكرة',
+        cancel_booking_btn: 'إلغاء الحجز',
+        inactive_ticket_notice: 'هذه التذكرة لم تعد نشطة لأن الموعد تم إنهاؤه أو إلغاؤه.',
+        patient_name_label: 'اسم المريض',
+        patient_name_placeholder: 'أدخل اسم المريض',
+        patient_phone_label: 'رقم الهاتف',
+        patient_phone_placeholder: 'أدخل رقم الهاتف',
+        choose_day_label: 'اختر يوم الحجز',
+        confirm_booking_btn: 'تأكيد الحجز',
+        close_btn: 'إغلاق',
+        choose_clinic_title: 'اختر العيادة',
+        doctors_portal_title: 'بوابة الأطباء',
+        tab_login: 'تسجيل الدخول',
+        tab_register: 'إنشاء حساب عيادة',
+        email_label: 'البريد الإلكتروني',
+        password_label: 'كلمة المرور',
+        password_min_label: 'كلمة المرور (6 أحرف على الأقل)',
+        login_btn: 'دخول',
+        activation_code_label: 'رمز التفعيل',
+        activation_code_placeholder: 'أدخل رمز التفعيل',
+        doctor_name_label: 'اسم الطبيب',
+        doctor_name_placeholder: 'د. أحمد محمد',
+        doctor_name_en_label: 'اسم الطبيب بالإنجليزية (اختياري)',
+        doctor_name_en_placeholder: 'Dr. Ahmed Mohammed',
+        specialty_label: 'التخصص',
+        specialty_placeholder: 'باطنية / أطفال / أسنان...',
+        specialty_en_label: 'التخصص بالإنجليزية (اختياري)',
+        specialty_en_placeholder: 'Internal Medicine / Pediatrics...',
+        phone_placeholder: 'رقم التواصل',
+        clinic_name_label: 'اسم العيادة',
+        clinic_name_placeholder: 'عيادة الشفاء',
+        clinic_name_en_label: 'اسم العيادة بالإنجليزية (اختياري)',
+        clinic_name_en_placeholder: 'Al-Shifa Clinic',
+        city_label: 'المدينة',
+        city_field_placeholder: 'المدينة',
+        city_en_label: 'المدينة بالإنجليزية (اختياري)',
+        city_en_placeholder: 'City in English',
+        street_label: 'الشارع / الحي',
+        street_placeholder: 'الشارع أو الحي',
+        street_en_label: 'الشارع / الحي بالإنجليزية (اختياري)',
+        street_en_placeholder: 'Street or district in English',
+        landmark_label: 'علامة مميزة',
+        landmark_placeholder: 'بجوار...',
+        start_time_label: 'وقت البدء',
+        end_time_label: 'وقت الانتهاء',
+        service_time_label: 'مدة الكشف لكل مريض (بالدقائق)',
+        working_days_label: 'أيام العمل',
+        day_0: 'الأحد',
+        day_1: 'الإثنين',
+        day_2: 'الثلاثاء',
+        day_3: 'الأربعاء',
+        day_4: 'الخميس',
+        day_5: 'الجمعة',
+        day_6: 'السبت',
+        map_pick_label: 'حدد موقع العيادة على الخريطة',
+        add_another_clinic_btn: '+ إضافة عيادة أخرى',
+        save_create_account_btn: 'حفظ وإنشاء الحساب',
+        admin_page_title: 'لوحة تحكم العيادة - دوري',
+        admin_default_doctor: 'لوحة الطبيب',
+        admin_subtitle: 'إدارة طابور الانتظار والعيادات',
+        add_clinic_btn: 'إضافة عيادة',
+        edit_delete_clinic_btn: 'تعديل / حذف العيادة',
+        logout_btn: 'خروج',
+        select_clinic_label: 'اختر العيادة:',
+        date_label: 'التاريخ:',
+        stat_waiting_label: 'المنتظرون',
+        stat_done_label: 'المنجزون',
+        stat_status_label: 'حالة العيادة',
+        currently_serving_label: 'الدور الحالي',
+        call_next_btn: 'نداء التالي',
+        waiting_queue_title: 'قائمة الانتظار',
+        save_send_pdf_btn: 'حفظ / إرسال PDF',
+        call_patient_btn: 'نداء',
+        finish_patient_btn: 'إنهاء الكشف',
+        defer_patient_btn: 'تأجيل',
+        serial_prefix: 'رقم تسلسلي: ',
+        no_clinics_option: 'لا توجد عيادات',
+        clinic_prefix: 'عيادة ',
+        default_doctor_name: 'طبيب',
+        no_selected_clinic_msg: 'لا توجد عيادة محددة حالياً. يمكنك إضافة عيادة جديدة من الأعلى.',
+        add_clinic_modal_title: 'إضافة عيادة جديدة',
+        save_clinic_btn: 'حفظ العيادة',
+        edit_clinic_modal_title: 'تعديل أو حذف العيادة',
+        save_edits_btn: 'حفظ التعديلات',
+        delete_clinic_heading: 'إلغاء وحذف العيادة بالكامل',
+        delete_clinic_warning: 'سيتم حذف العيادة وجميع حجوزاتها نهائياً. لكي يتم الحذف، اكتب العبارة التالية بدقة:',
+        delete_clinic_phrase: 'إحذف العيادة',
+        delete_clinic_placeholder: 'اكتب: إحذف العيادة',
+        confirm_delete_clinic_btn: 'تأكيد حذف العيادة',
+        no_results: 'لا توجد عيادات مطابقة للبحث.',
+        closed_temp: 'مغلق مؤقتاً',
+        available: 'متاح',
+        on_break: 'في استراحة',
+        book_now: 'احجز الآن',
+        view_map: 'عرض على الخريطة',
+        my_location_btn: 'تحديد موقعي الحالي',
+        hours_label: 'ساعات العمل:',
+        choose_clinic_btn: 'اختر العيادة',
+        at_doctor: 'لدى ',
+        tomorrow: 'غداً ',
+        active_booking_msg: 'لديك {n} حجز نشط حالياً — اضغط لعرض التذكرة',
+        no_bookings: 'لا توجد حجوزات نشطة حالياً.',
+        appointment_date: 'تاريخ الموعد:',
+        your_number: 'رقم دورك:',
+        view_ticket: 'عرض التذكرة',
+        invalid_booking: 'الرمز السري غير صحيح أو الحجز غير موجود.',
+        secret_prompt: 'أدخل الرمز السري المكون من 12 رقماً لاستعادة حجذك:',
+        old_booking_warning: 'هذا الحجز لا يحتوي على رمز سري لاستعادته.',
+        booking_done: 'تم إنهاء الموعد',
+        booking_cancelled: 'تم إلغاء الحجز',
+        status_your_turn: 'حان دورك الآن',
+        status_one_left: 'مريض واحد أمامك',
+        status_waiting: 'في الانتظار',
+        status_upcoming: 'موعد قادم',
+        copy_success: 'تم نسخ الرمز السري بنجاح.',
+        share_copied_msg: 'تم نسخ نص التذكرة للمشاركة.',
+        share_whatsapp_template: 'تذكرة حجز عيادة\nالمريض: {patient}\nالجهة: {clinic}\nالتاريخ: {date}\nرقم الدور: #{ticket}\nالرمز السري للاستعادة: {secret}',
+        close_clinic: 'إغلاق العيادة',
+        open_clinic: 'فتح العيادة',
+        serial_label: 'الرقم التسلسلي:',
+        no_patients: 'لا يوجد مراجعون في قائمة الانتظار لهذا التاريخ.',
+        status_serving: 'قيد الكشف',
+        status_waiting_admin: 'ينتظر',
+        countdown_after_open: 'يبدأ مع فتح العيادة في يوم الموعد',
+        countdown_due_now: '00:00:00',
+        cal_day_full: 'مكتمل العدد',
+        cal_day_unavailable: 'غير متاح',
+        cal_day_available: 'متاح',
+        cal_capacity_hint: 'الطاقة الاستيعابية اليومية للعيادة: {n} مراجع — الأيام الرمادية غير متاحة أو مكتملة.',
+        cal_unavailable_hint: 'الأيام الرمادية غير متاحة للحجز.',
+        alert_45_mins: 'تنبيه: تبقى على موعدك 45 دقيقة بالضبط.',
+        alert_3_ahead: 'تنبيه: أصبح أمامك 3 مراجعين فقط.',
+        alert_your_turn: 'تنبيه: حان دورك الآن! يرجى التوجه إلى العيادة.',
+        err_load_clinics: 'تعذر تحميل قائمة العيادات حالياً. تحقق من الاتصال وأعد المحاولة.',
+        err_fetch_db: 'حدث خطأ أثناء جلب البيانات من قاعدة البيانات.',
+        err_enter_patient_name: 'يرجى إدخال اسم المريض.',
+        err_select_valid_day: 'يرجى اختيار يوم متاح وغير مكتمل من التقويم.',
+        err_clinic_not_found: 'العيادة غير موجودة.',
+        err_clinic_closed_now: 'العيادة مغلقة حالياً.',
+        err_daily_quota_full: 'اكتمل عدد الحجوزات المسموح به لهذا اليوم.',
+        err_booking_failed: 'تعذر إتمام الحجز.',
+        confirm_cancel_booking: 'هل أنت متأكد من إلغاء هذا الحجز؟',
+        err_cancel_booking: 'حدث خطأ أثناء إلغاء الحجز.',
+        err_geo_unsupported: 'المتصفح لا يدعم تحديد الموقع الجغرافي.',
+        err_geo_failed: 'تعذر الوصول إلى موقعك الحالي. يرجى تفعيل خدمة الموقع أو تحديده يدوياً على الخريطة.',
+        err_geo_short: 'تعذر الوصول إلى موقعك الحالي.',
+        info_add_clinic_from_admin: 'يمكنك إضافة عيادات أخرى مباشرة من داخل لوحة الطبيب بعد إنشاء الحساب عبر زر (إضافة عيادة).',
+        err_enter_email_pass: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.',
+        err_account_not_found: 'الحساب غير موجود',
+        confirm_reactivate_account: 'الحساب غير موجود أو تم حذفه سابقاً. هل تريد إعادة تفعيل الحساب والانتقال لإنشاء عيادة جديدة الآن؟',
+        err_login_failed: 'فشل تسجيل الدخول.',
+        err_reg_required_fields: 'يرجى تعبئة البريد الإلكتروني وكلمة المرور واسم الطبيب واسم العيادة.',
+        err_enter_activation_code: 'يرجى إدخال رمز التفعيل الخاص بالأطباء.',
+        err_invalid_activation_code: 'رمز التفعيل غير صحيح. يرجى إدخال رمز التفعيل المعتمد للأطباء.',
+        err_email_active_doctor: 'هذا البريد الإلكتروني مرتبط بحساب طبيب نشط مسبقاً. يرجى تسجيل الدخول من تبويب تسجيل الدخول.',
+        err_wrong_password_existing: 'البريد الإلكتروني مستخدم مسبقاً وكلمة المرور المدخلة غير مطابقة له.',
+        err_reactivate_failed: 'تعذر إعادة تفعيل الحساب.',
+        err_create_account_failed: 'حدث خطأ أثناء إنشاء الحساب.',
+        err_future_date_call: 'هذا التاريخ ({date}) موعد قادم ولم يحن يومه بعد. لا يمكن نداء أو إدخال المراجعين قبل يوم موعدهم.',
+        err_before_open_call: 'لا يمكن نداء المراجعين قبل موعد فتح العيادة ({time}).',
+        err_must_call_in_order: 'لا يمكن نداء هذا المريض قبل إنهاء أو تأجيل من يسبقه في قائمة الانتظار.',
+        err_must_finish_in_order: 'لا يمكن إنهاء كشف هذا المريض قبل إنهاء أو تأجيل من يسبقه في قائمة الانتظار.',
+        err_no_bookings_to_export: 'لا توجد حجوزات في هذا التاريخ للتصدير أو الطباعة.',
+        err_export_failed: 'تعذر تصدير الملف النصي حالياً.',
+        msg_clinic_closed_temp: 'تم إغلاق العيادة مؤقتاً.',
+        msg_clinic_opened: 'تم فتح العيادة لاستقبال المراجعين.',
+        err_update_clinic_status: 'تعذر تحديث حالة العيادة.',
+        err_no_waiting_patients: 'لا يوجد مراجعون بانتظار الدور حالياً.',
+        msg_all_patients_done: 'تم إنهاء جميع المراجعين في القائمة.',
+        err_enter_clinic_name: 'يرجى إدخال اسم العيادة.',
+        msg_clinic_added: 'تمت إضافة العيادة بنجاح.',
+        err_add_clinic_failed: 'تعذر إضافة العيادة.',
+        err_no_clinic_to_edit: 'لا توجد عيادة محددة للتعديل.',
+        msg_clinic_updated: 'تم حفظ تعديلات العيادة بنجاح.',
+        err_update_clinic_failed: 'تعذر حفظ التعديلات.',
+        err_delete_phrase_mismatch: 'يرجى كتابة العبارة التالية بدقة لتأكيد الحذف: إحذف العيادة',
+        confirm_delete_doctor_record: 'تم حذف جميع عيادات الطبيب ومواعيدها. هل تريد حذف سجل الطبيب وجميع مواعيده نهائياً؟',
+        msg_doctor_record_deleted: 'تم حذف سجل الطبيب وجميع مواعيده بنجاح. يمكنك إعادة تفعيل الحساب أو إنشاء عيادة جديدة في أي وقت بنفس البريد وكلمة المرور.',
+        msg_clinic_deleted: 'تم حذف العيادة وجميع حجوزاتها نهائياً.',
+        err_delete_clinic_failed: 'حدث خطأ أثناء حذف العيادة.'
+    },
+    en: {
+        license_title: 'Clinic License',
+        license_code_label: 'Clinic license code',
+        license_expires_label: 'License expires on',
+        license_days_unit: 'days left',
+        license_expired_msg: 'Your clinic license has expired and your clinic is hidden from patients. Send the license code to the owner to renew.',
+        license_expiring_msg: 'Your license will expire soon. Send the license code to the owner to renew.',
+        license_missing_msg: 'No license found for this account. Please contact the owner.',
+        license_copy_btn: 'Copy',
+        license_copied: 'Copied',
+        app_title: 'Clinic',
+        app_subtitle: 'Clinic Booking & Queue System',
+        my_bookings_btn: 'My Bookings',
+        restore_btn: 'Restore by Secret Code',
+        doctors_portal_btn: 'Doctors',
+        lang_btn: 'عربي',
+        theme_aria_label: 'Toggle Theme',
+        search_placeholder: 'Search by doctor name or specialty...',
+        city_placeholder: 'Choose or type a city...',
+        nearest_btn: 'Nearest to Me',
+        nearest_active_btn: 'Sorted by Nearest',
+        distance_km: '{km} km away',
+        distance_m: '{m} m away',
+        my_bookings_title: 'My Active Bookings',
+        back_to_search: 'Back to Search',
+        ticket_title: 'Booking Ticket',
+        back_btn: 'Back',
+        your_ticket_label: 'Your Queue Number',
+        people_ahead_label: 'Ahead of You',
+        wait_time_label: 'Estimated Wait (mins)',
+        eta_label: 'Expected Appointment',
+        countdown_label: 'Appointment Countdown',
+        booking_ref_label: 'Booking ID:',
+        booking_secret_label: 'Secret Code:',
+        copy_secret_btn: 'Copy Secret Code',
+        share_whatsapp_btn: 'Send via WhatsApp',
+        share_ticket_btn: 'Share Ticket',
+        cancel_booking_btn: 'Cancel Booking',
+        inactive_ticket_notice: 'This ticket is no longer active because the appointment was completed or cancelled.',
+        patient_name_label: 'Patient Name',
+        patient_name_placeholder: 'Enter patient name',
+        patient_phone_label: 'Phone Number',
+        patient_phone_placeholder: 'Enter phone number',
+        choose_day_label: 'Choose Booking Day',
+        confirm_booking_btn: 'Confirm Booking',
+        close_btn: 'Close',
+        choose_clinic_title: 'Choose Clinic',
+        doctors_portal_title: 'Doctors Portal',
+        tab_login: 'Sign In',
+        tab_register: 'Create Clinic Account',
+        email_label: 'Email Address',
+        password_label: 'Password',
+        password_min_label: 'Password (at least 6 characters)',
+        login_btn: 'Sign In',
+        activation_code_label: 'Activation Code',
+        activation_code_placeholder: 'Enter activation code',
+        doctor_name_label: 'Doctor Name',
+        doctor_name_placeholder: 'Dr. Ahmed Mohammed',
+        doctor_name_en_label: 'Doctor Name in English (Optional)',
+        doctor_name_en_placeholder: 'Dr. Ahmed Mohammed',
+        specialty_label: 'Specialty',
+        specialty_placeholder: 'Internal Medicine / Pediatrics / Dental...',
+        specialty_en_label: 'Specialty in English (Optional)',
+        specialty_en_placeholder: 'Internal Medicine / Pediatrics...',
+        phone_placeholder: 'Contact number',
+        clinic_name_label: 'Clinic Name',
+        clinic_name_placeholder: 'Al-Shifa Clinic',
+        clinic_name_en_label: 'Clinic Name in English (Optional)',
+        clinic_name_en_placeholder: 'Al-Shifa Clinic',
+        city_label: 'City',
+        city_field_placeholder: 'City',
+        city_en_label: 'City in English (Optional)',
+        city_en_placeholder: 'City in English',
+        street_label: 'Street / District',
+        street_placeholder: 'Street or district',
+        street_en_label: 'Street / District in English (Optional)',
+        street_en_placeholder: 'Street or district in English',
+        landmark_label: 'Landmark',
+        landmark_placeholder: 'Near...',
+        start_time_label: 'Start Time',
+        end_time_label: 'End Time',
+        service_time_label: 'Consultation Time per Patient (minutes)',
+        working_days_label: 'Working Days',
+        day_0: 'Sunday',
+        day_1: 'Monday',
+        day_2: 'Tuesday',
+        day_3: 'Wednesday',
+        day_4: 'Thursday',
+        day_5: 'Friday',
+        day_6: 'Saturday',
+        map_pick_label: 'Pick clinic location on the map',
+        add_another_clinic_btn: '+ Add Another Clinic',
+        save_create_account_btn: 'Save & Create Account',
+        admin_page_title: 'Clinic Dashboard - Douri',
+        admin_default_doctor: 'Doctor Dashboard',
+        admin_subtitle: 'Queue & Clinic Management',
+        add_clinic_btn: 'Add Clinic',
+        edit_delete_clinic_btn: 'Edit / Delete Clinic',
+        logout_btn: 'Logout',
+        select_clinic_label: 'Select Clinic:',
+        date_label: 'Date:',
+        stat_waiting_label: 'Waiting',
+        stat_done_label: 'Completed',
+        stat_status_label: 'Clinic Status',
+        currently_serving_label: 'Currently Serving',
+        call_next_btn: 'Call Next',
+        waiting_queue_title: 'Waiting Queue',
+        save_send_pdf_btn: 'Save / Send PDF',
+        call_patient_btn: 'Call',
+        finish_patient_btn: 'Finish',
+        defer_patient_btn: 'Defer',
+        serial_prefix: 'Serial #: ',
+        no_clinics_option: 'No clinics',
+        clinic_prefix: 'Clinic ',
+        default_doctor_name: 'Doctor',
+        no_selected_clinic_msg: 'No clinic selected currently. You can add a new clinic from above.',
+        add_clinic_modal_title: 'Add New Clinic',
+        save_clinic_btn: 'Save Clinic',
+        edit_clinic_modal_title: 'Edit or Delete Clinic',
+        save_edits_btn: 'Save Changes',
+        delete_clinic_heading: 'Cancel & Permanently Delete Clinic',
+        delete_clinic_warning: 'The clinic and all its bookings will be permanently deleted. To confirm, type this exact phrase:',
+        delete_clinic_phrase: 'إحذف العيادة',
+        delete_clinic_placeholder: 'Type: إحذف العيادة',
+        confirm_delete_clinic_btn: 'Confirm Clinic Deletion',
+        no_results: 'No matching clinics found.',
+        closed_temp: 'Temporarily Closed',
+        available: 'Available',
+        on_break: 'On Break',
+        book_now: 'Book Now',
+        view_map: 'View on Map',
+        my_location_btn: 'Use My Current Location',
+        hours_label: 'Working Hours:',
+        choose_clinic_btn: 'Choose Clinic',
+        at_doctor: 'With ',
+        tomorrow: 'Tomorrow ',
+        active_booking_msg: 'You have {n} active booking(s) — tap to view ticket',
+        no_bookings: 'No active bookings right now.',
+        appointment_date: 'Appointment Date:',
+        your_number: 'Your Number:',
+        view_ticket: 'View Ticket',
+        invalid_booking: 'Invalid secret code or booking not found.',
+        secret_prompt: 'Enter your 12-digit secret code to restore your booking:',
+        old_booking_warning: 'This booking does not have a secret code for recovery.',
+        booking_done: 'Appointment Completed',
+        booking_cancelled: 'Booking Cancelled',
+        status_your_turn: 'It is Your Turn Now',
+        status_one_left: '1 Patient Ahead of You',
+        status_waiting: 'Waiting',
+        status_upcoming: 'Upcoming Appointment',
+        copy_success: 'Secret code copied successfully.',
+        share_copied_msg: 'Ticket details copied to share.',
+        share_whatsapp_template: 'Clinic Booking Ticket\nPatient: {patient}\nClinic: {clinic}\nDate: {date}\nQueue #: #{ticket}\nSecret Code: {secret}',
+        close_clinic: 'Close Clinic',
+        open_clinic: 'Open Clinic',
+        serial_label: 'Serial Number:',
+        no_patients: 'No patients in the queue for this date.',
+        status_serving: 'Being Seen Now',
+        status_waiting_admin: 'Waiting',
+        countdown_after_open: 'Starts when clinic opens on appointment day',
+        countdown_due_now: '00:00:00',
+        cal_day_full: 'Fully Booked',
+        cal_day_unavailable: 'Unavailable',
+        cal_day_available: 'Available',
+        cal_capacity_hint: 'Daily clinic capacity: {n} patients — Grey days are unavailable or full.',
+        cal_unavailable_hint: 'Grey days are unavailable for booking.',
+        alert_45_mins: 'Alert: Your appointment is in 45 minutes.',
+        alert_3_ahead: 'Alert: Only 3 patients are ahead of you.',
+        alert_your_turn: 'Alert: It is your turn now! Please head to the clinic.',
+        err_load_clinics: 'Unable to load clinics list right now. Check your connection and try again.',
+        err_fetch_db: 'An error occurred while fetching data from the database.',
+        err_enter_patient_name: 'Please enter the patient name.',
+        err_select_valid_day: 'Please select an available, non-full day from the calendar.',
+        err_clinic_not_found: 'Clinic not found.',
+        err_clinic_closed_now: 'Clinic is currently closed.',
+        err_daily_quota_full: 'Daily booking limit for this day has been reached.',
+        err_booking_failed: 'Unable to complete booking.',
+        confirm_cancel_booking: 'Are you sure you want to cancel this booking?',
+        err_cancel_booking: 'An error occurred while cancelling the booking.',
+        err_geo_unsupported: 'Your browser does not support geolocation.',
+        err_geo_failed: 'Unable to access your current location. Please enable location services or pick manually on the map.',
+        err_geo_short: 'Unable to access your current location.',
+        info_add_clinic_from_admin: 'You can add more clinics directly from the doctor dashboard after creating your account using (Add Clinic).',
+        err_enter_email_pass: 'Please enter your email and password.',
+        err_account_not_found: 'Account not found',
+        confirm_reactivate_account: 'Account not found or was previously deleted. Do you want to reactivate the account and create a new clinic now?',
+        err_login_failed: 'Sign in failed.',
+        err_reg_required_fields: 'Please fill in email, password, doctor name, and clinic name.',
+        err_enter_activation_code: 'Please enter the doctor activation code.',
+        err_invalid_activation_code: 'Invalid activation code. Please enter an authorized doctor activation code.',
+        err_email_active_doctor: 'This email is already linked to an active doctor account. Please sign in from the Sign In tab.',
+        err_wrong_password_existing: 'This email is already in use and the entered password does not match.',
+        err_reactivate_failed: 'Unable to reactivate account.',
+        err_create_account_failed: 'An error occurred while creating the account.',
+        err_future_date_call: 'This date ({date}) is a future appointment and its day has not arrived yet. Patients cannot be called before their appointment day.',
+        err_before_open_call: 'Patients cannot be called before the clinic opening time ({time}).',
+        err_must_call_in_order: 'This patient cannot be called before earlier patients in the queue are finished or deferred.',
+        err_must_finish_in_order: 'This patient cannot be finished before earlier patients in the queue are finished or deferred.',
+        err_no_bookings_to_export: 'There are no bookings on this date to export or print.',
+        err_export_failed: 'Unable to export the text file right now.',
+        msg_clinic_closed_temp: 'Clinic has been temporarily closed.',
+        msg_clinic_opened: 'Clinic is now open for patients.',
+        err_update_clinic_status: 'Unable to update clinic status.',
+        err_no_waiting_patients: 'No patients waiting in the queue right now.',
+        msg_all_patients_done: 'All patients in the queue have been completed.',
+        err_enter_clinic_name: 'Please enter the clinic name.',
+        msg_clinic_added: 'Clinic added successfully.',
+        err_add_clinic_failed: 'Unable to add clinic.',
+        err_no_clinic_to_edit: 'No clinic selected to edit.',
+        msg_clinic_updated: 'Clinic changes saved successfully.',
+        err_update_clinic_failed: 'Unable to save changes.',
+        err_delete_phrase_mismatch: 'Please type the exact confirmation phrase to delete: إحذف العيادة',
+        confirm_delete_doctor_record: 'All clinics and appointments for this doctor have been deleted. Do you want to permanently delete the doctor record and all appointments?',
+        msg_doctor_record_deleted: 'Doctor record and all appointments deleted successfully. You can reactivate your account or create a new clinic anytime with the same email and password.',
+        msg_clinic_deleted: 'Clinic and all its bookings have been permanently deleted.',
+        err_delete_clinic_failed: 'An error occurred while deleting the clinic.'
+    }
+};
 
-    <main class="container">
-        <div id="activeBookingBanner" class="active-banner hidden" onclick="showMyBookingsView()">
-            <i class="fa-solid fa-bell"></i>
-            <span id="bannerText"></span>
-        </div>
+function getCurrentLang() {
+    var saved = localStorage.getItem('douri_lang');
+    return saved === 'en' ? 'en' : 'ar';
+}
 
-        <section id="main-view">
-            <div class="search-bar-box">
-                <input type="text" id="searchInput" oninput="filterDoctors()" placeholder="ابحث باسم الطبيب أو التخصص..." data-i18n-placeholder="search_placeholder">
-                <input type="text" id="cityFilter" list="citiesList" oninput="filterDoctors()" placeholder="اختر أو اكتب المدينة..." data-i18n-placeholder="city_placeholder">
-                <datalist id="citiesList"></datalist>
-                <button type="button" id="nearestSortBtn" class="btn-outline" onclick="toggleNearestSort()">
-                    <i class="fa-solid fa-location-dot"></i> <span id="nearestSortBtnText" data-i18n="nearest_btn">الأقرب إليّ</span>
-                </button>
-            </div>
+function t(key) {
+    var lang = getCurrentLang();
+    var dict = translations[lang] || translations.ar;
+    if (dict[key] !== undefined) return dict[key];
+    if (translations.ar[key] !== undefined) return translations.ar[key];
+    return key;
+}
 
-            <div id="doctorsList" class="clinics-grid">
-                <div class="clinic-card skeleton-card"></div>
-                <div class="clinic-card skeleton-card"></div>
-                <div class="clinic-card skeleton-card"></div>
-            </div>
-        </section>
+function toggleLanguage() {
+    var nextLang = getCurrentLang() === 'ar' ? 'en' : 'ar';
+    localStorage.setItem('douri_lang', nextLang);
+    applyLanguage();
+    if (typeof renderLicenseBox === 'function') renderLicenseBox();
+    if (typeof updateNearestButtonLabel === 'function') {
+        updateNearestButtonLabel();
+    }
+    if (typeof filterDoctors === 'function') {
+        filterDoctors();
+    }
+    if (typeof updateActiveBookingBanner === 'function') {
+        updateActiveBookingBanner();
+    }
+    if (typeof refreshCurrentTicketViewLanguage === 'function') {
+        refreshCurrentTicketViewLanguage();
+    }
+    if (typeof refreshTicketCountdownDisplay === 'function') {
+        refreshTicketCountdownDisplay();
+    }
+    if (typeof renderCustomBookingCalendar === 'function' && typeof selectedClinic !== 'undefined' && selectedClinic) {
+        renderCustomBookingCalendar();
+    }
+    if (typeof populateClinicSelector === 'function' && typeof currentDoctorData !== 'undefined' && currentDoctorData) {
+        populateClinicSelector();
+    }
+    if (typeof listenToQueue === 'function' && typeof currentDoctorId !== 'undefined' && currentDoctorId) {
+        listenToQueue();
+    }
+}
 
-        <section id="bookings-view" class="hidden">
-            <div class="view-header">
-                <h2 data-i18n="my_bookings_title">حجوزاتي النشطة</h2>
-                <button type="button" class="btn-outline" onclick="goBackToSearch()">
-                    <i class="fa-solid fa-arrow-right"></i> <span data-i18n="back_to_search">العودة للبحث</span>
-                </button>
-            </div>
-            <div id="myBookingsList" class="clinics-grid"></div>
-        </section>
+function applyLanguage() {
+    var lang = getCurrentLang();
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 
-        <section id="ticket-view" class="hidden">
-            <div class="view-header">
-                <h2 data-i18n="ticket_title">تذكرة الحجز</h2>
-                <button type="button" class="btn-outline" onclick="showMyBookingsView()">
-                    <i class="fa-solid fa-arrow-right"></i> <span data-i18n="back_btn">رجوع</span>
-                </button>
-            </div>
+    if (document.getElementById('adminDate') || document.getElementById('clinicSelector')) {
+        document.title = t('admin_page_title');
+    } else {
+        document.title = lang === 'ar'
+            ? 'عيادة - نظام حجز وطوابير العيادات'
+            : 'Clinic - Clinic Booking & Queue System';
+    }
 
-            <div id="ticketAlertBox" class="ticket-alert-box hidden"></div>
-            <div id="inactiveTicketNotice" class="ticket-alert-box hidden" data-i18n="inactive_ticket_notice">هذه التذكرة لم تعد نشطة لأن الموعد تم إنهاؤه أو إلغاؤه.</div>
+    var textNodes = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < textNodes.length; i++) {
+        var el = textNodes[i];
+        var key = el.getAttribute('data-i18n');
+        if (key) el.innerText = t(key);
+    }
 
-            <div class="ticket-card">
-                <div class="ticket-top">
-                    <h3 id="patientNameDisplay">---</h3>
-                    <span id="ticketStatus" class="badge">---</span>
-                </div>
+    var placeholders = document.querySelectorAll('[data-i18n-placeholder]');
+    for (var j = 0; j < placeholders.length; j++) {
+        var inp = placeholders[j];
+        var pKey = inp.getAttribute('data-i18n-placeholder');
+        if (pKey) inp.setAttribute('placeholder', t(pKey));
+    }
 
-                <div class="ticket-number-box">
-                    <span data-i18n="your_ticket_label">رقم دورك</span>
-                    <strong id="ticketNumber">-</strong>
-                </div>
+    var ariaNodes = document.querySelectorAll('[data-i18n-aria]');
+    for (var k = 0; k < ariaNodes.length; k++) {
+        var aEl = ariaNodes[k];
+        var aKey = aEl.getAttribute('data-i18n-aria');
+        if (aKey) aEl.setAttribute('aria-label', t(aKey));
+    }
 
-                <p id="doctorNameDisplay" class="ticket-meta">---</p>
-                <p id="appointmentDateDisplay" class="ticket-meta">---</p>
-
-                <div class="ticket-stats">
-                    <div>
-                        <span data-i18n="people_ahead_label">أمامك</span>
-                        <strong id="peopleAhead">-</strong>
-                    </div>
-                    <div>
-                        <span data-i18n="wait_time_label">الانتظار التقريبي (دقائق)</span>
-                        <strong id="waitTime">-</strong>
-                    </div>
-                    <div>
-                        <span data-i18n="eta_label">موعدك المتوقع</span>
-                        <strong id="etaTime">-</strong>
-                    </div>
-                </div>
-
-                <div class="ticket-number-box" style="margin-top:12px;">
-                    <span data-i18n="countdown_label">العد التنازلي للموعد</span>
-                    <strong id="appointmentCountdown">--:--</strong>
-                </div>
-
-                <div id="bookingCredentials" class="credentials-box hidden">
-                    <p><strong data-i18n="booking_ref_label">رقم الحجز:</strong> <span id="bookingReference">---</span></p>
-                    <p><strong data-i18n="booking_secret_label">الرمز السري:</strong> <span id="bookingSecret">---</span></p>
-                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-                        <button type="button" class="btn-outline" onclick="copyPatientCredentials()">
-                            <i class="fa-solid fa-copy"></i> <span data-i18n="copy_secret_btn">نسخ الرمز السري</span>
-                        </button>
-                        <button type="button" class="btn-outline" onclick="shareTicketViaWhatsApp()">
-                            <i class="fa-brands fa-whatsapp"></i> <span data-i18n="share_whatsapp_btn">إرسال عبر واتساب</span>
-                        </button>
-                        <button type="button" class="btn-outline" onclick="shareTicketDetails()">
-                            <i class="fa-solid fa-share-nodes"></i> <span data-i18n="share_ticket_btn">مشاركة التذكرة</span>
-                        </button>
-                    </div>
-                </div>
-
-                <button type="button" id="cancelTicketBtn" class="btn-danger" style="width:100%; margin-top:15px;" onclick="cancelCurrentTicket()">
-                    <i class="fa-solid fa-xmark"></i> <span data-i18n="cancel_booking_btn">إلغاء الحجز</span>
-                </button>
-            </div>
-        </section>
-    </main>
-
-    <!-- نافذة حجز موعد -->
-    <div id="bookingModal" class="modal-backdrop hidden">
-        <div class="modal-card">
-            <div class="modal-header">
-                <h3 id="modalDoctorName" data-i18n="book_now">حجز موعد</h3>
-                <button type="button" class="close-btn" onclick="closeModal()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <label data-i18n="patient_name_label">اسم المريض</label>
-                <input type="text" id="bookingName" placeholder="أدخل اسم المريض" data-i18n-placeholder="patient_name_placeholder">
-
-                <label data-i18n="patient_phone_label">رقم الهاتف</label>
-                <input type="tel" id="bookingPhone" placeholder="أدخل رقم الهاتف" data-i18n-placeholder="patient_phone_placeholder">
-
-                <label data-i18n="choose_day_label">اختر يوم الحجز</label>
-                <input type="hidden" id="bookingDate">
-                <div id="customBookingCalendar" class="custom-calendar"></div>
-                <small id="calendarHint" style="display:block; margin-top:6px; color:var(--text-muted); font-size:12px;"></small>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn-primary" onclick="confirmBooking()" data-i18n="confirm_booking_btn">تأكيد الحجز</button>
-                <button type="button" class="btn-outline" onclick="closeModal()" data-i18n="close_btn">إغلاق</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- نافذة اختيار العيادة -->
-    <div id="clinicSelectionModal" class="modal-backdrop hidden">
-        <div class="modal-card">
-            <div class="modal-header">
-                <h3 data-i18n="choose_clinic_title">اختر العيادة</h3>
-                <button type="button" class="close-btn" onclick="closeClinicSelectionModal()">&times;</button>
-            </div>
-            <div id="clinicSelectionList" class="modal-body"></div>
-        </div>
-    </div>
-
-    <!-- نافذة دخول وتسجيل الأطباء -->
-    <div id="doctorModal" class="modal-backdrop hidden">
-        <div class="modal-card modal-wide">
-            <div class="modal-header">
-                <h3 data-i18n="doctors_portal_title">بوابة الأطباء</h3>
-                <button type="button" class="close-btn" onclick="closeDoctorModal()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div class="auth-tabs">
-                    <button type="button" id="tabLogin" class="auth-tab active" onclick="switchAuthTab('login')" data-i18n="tab_login">تسجيل الدخول</button>
-                    <button type="button" id="tabRegister" class="auth-tab" onclick="switchAuthTab('register')" data-i18n="tab_register">إنشاء حساب عيادة</button>
-                </div>
-
-                <div id="loginSection">
-                    <label data-i18n="email_label">البريد الإلكتروني</label>
-                    <input type="email" id="loginEmail" placeholder="doctor@example.com">
-
-                    <label data-i18n="password_label">كلمة المرور</label>
-                    <input type="password" id="loginPassword" placeholder="********">
-
-                    <button type="button" class="btn-primary" style="width:100%; margin-top:12px;" onclick="loginDoctor()" data-i18n="login_btn">دخول</button>
-                </div>
-
-                <div id="registerSection" class="hidden">
-                    <label data-i18n="email_label">البريد الإلكتروني</label>
-                    <input type="email" id="regEmail" placeholder="doctor@example.com">
-
-                    <label data-i18n="password_min_label">كلمة المرور (6 أحرف على الأقل)</label>
-                    <input type="password" id="regPassword" placeholder="********">
-
-                    <label data-i18n="activation_code_label">رمز التفعيل</label>
-                    <input type="text" id="regActivationCode" placeholder="أدخل رمز التفعيل" data-i18n-placeholder="activation_code_placeholder">
-
-                    <label data-i18n="doctor_name_label">اسم الطبيب</label>
-                    <input type="text" id="docName" placeholder="د. أحمد محمد" data-i18n-placeholder="doctor_name_placeholder">
-
-                    <label data-i18n="specialty_label">التخصص</label>
-                    <input type="text" id="docSpecialty" placeholder="باطنية / أطفال / أسنان..." data-i18n-placeholder="specialty_placeholder">
-
-                    <label data-i18n="patient_phone_label">رقم الهاتف</label>
-                    <input type="tel" id="docPhone" placeholder="رقم التواصل" data-i18n-placeholder="phone_placeholder">
-
-                    <hr style="margin:14px 0;">
-
-                    <label data-i18n="clinic_name_label">اسم العيادة</label>
-                    <input type="text" id="docClinicName" placeholder="عيادة الشفاء" data-i18n-placeholder="clinic_name_placeholder">
-
-                    <label data-i18n="city_label">المدينة</label>
-                    <input type="text" id="docCity" placeholder="المدينة" data-i18n-placeholder="city_field_placeholder">
-
-                    <label data-i18n="street_label">الشارع / الحي</label>
-                    <input type="text" id="docStreet" placeholder="الشارع أو الحي" data-i18n-placeholder="street_placeholder">
-
-                    <label data-i18n="landmark_label">علامة مميزة</label>
-                    <input type="text" id="docLandmark" placeholder="بجوار..." data-i18n-placeholder="landmark_placeholder">
-
-                    <label data-i18n="start_time_label">وقت البدء</label>
-                    <input type="time" id="docStartTime" value="09:00">
-
-                    <label data-i18n="end_time_label">وقت الانتهاء</label>
-                    <input type="time" id="docEndTime" value="17:00">
-
-                    <label data-i18n="service_time_label">مدة الكشف لكل مريض (بالدقائق)</label>
-                    <input type="number" id="docServiceTime" value="10" min="1">
-
-                    <label data-i18n="working_days_label">أيام العمل</label>
-                    <div class="days-grid">
-                        <label><input type="checkbox" id="day_0"> <span data-i18n="day_0">الأحد</span></label>
-                        <label><input type="checkbox" id="day_1"> <span data-i18n="day_1">الإثنين</span></label>
-                        <label><input type="checkbox" id="day_2"> <span data-i18n="day_2">الثلاثاء</span></label>
-                        <label><input type="checkbox" id="day_3"> <span data-i18n="day_3">الأربعاء</span></label>
-                        <label><input type="checkbox" id="day_4"> <span data-i18n="day_4">الخميس</span></label>
-                        <label><input type="checkbox" id="day_5"> <span data-i18n="day_5">الجمعة</span></label>
-                        <label><input type="checkbox" id="day_6"> <span data-i18n="day_6">السبت</span></label>
-                    </div>
-
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-                        <label style="margin:0;" data-i18n="map_pick_label">حدد موقع العيادة على الخريطة</label>
-                        <button type="button" class="btn-outline" onclick="useCurrentLocationForClinic()">
-                            <i class="fa-solid fa-location-crosshairs"></i> <span data-i18n="my_location_btn">تحديد موقعي الحالي</span>
-                        </button>
-                    </div>
-                    <div id="reg-map" style="height:220px; border-radius:8px; margin-bottom:8px;"></div>
-                    <input type="hidden" id="docLat">
-                    <input type="hidden" id="docLng">
-
-                    <div id="extraClinicsContainer"></div>
-
-                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-                        <button type="button" class="btn-outline" onclick="addAnotherClinicField()" data-i18n="add_another_clinic_btn">+ إضافة عيادة أخرى</button>
-                        <button type="button" class="btn-primary" onclick="registerAndSaveDoctor()" data-i18n="save_create_account_btn">حفظ وإنشاء الحساب</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="lang.js"></script>
-    <script src="script.js"></script>
-</body>
-</html>
+    var langBtn = document.getElementById('langToggle');
+    if (langBtn) {
+        langBtn.innerText = t('lang_btn');
+    }
+}
