@@ -1444,11 +1444,90 @@ function initAdminPage() {
             }
             setDoctorHeaderTitle();
             populateClinicSelector();
+            watchLicense(user.uid);
         }).catch(function(err) {
             console.error(err);
             alert(t("err_fetch_db"));
         });
     });
+}
+
+var currentLicenseData = null;
+var currentLicenseLoaded = false;
+var unsubscribeLicense = null;
+
+function watchLicense(uid) {
+    if (unsubscribeLicense) unsubscribeLicense();
+    unsubscribeLicense = db.collection("licenses").doc(uid).onSnapshot(function(snap) {
+        currentLicenseLoaded = true;
+        currentLicenseData = snap.exists ? (snap.data() || {}) : null;
+        renderLicenseBox();
+    }, function(err) {
+        console.error(err);
+    });
+}
+
+function renderLicenseBox() {
+    var box = document.getElementById("licenseBox");
+    if (!box || !currentLicenseLoaded) return;
+    box.style.display = "block";
+
+    var codeEl = document.getElementById("licenseCodeText");
+    var expEl = document.getElementById("licenseExpiryText");
+    var daysEl = document.getElementById("licenseDaysText");
+    var msgEl = document.getElementById("licenseMessage");
+    var color = "var(--primary)";
+    var message = "";
+
+    if (!currentLicenseData || !currentLicenseData.expiresAt || typeof currentLicenseData.expiresAt.toMillis !== "function") {
+        codeEl.textContent = "-";
+        expEl.textContent = "-";
+        daysEl.textContent = "";
+        color = "var(--danger)";
+        message = t("license_missing_msg");
+    } else {
+        var ms = currentLicenseData.expiresAt.toMillis();
+        var daysLeft = Math.ceil((ms - Date.now()) / 86400000);
+        codeEl.textContent = currentLicenseData.licenseCode || "-";
+        expEl.textContent = new Date(ms).toLocaleDateString("en-GB");
+        if (daysLeft <= 0) {
+            daysEl.textContent = "";
+            color = "var(--danger)";
+            message = t("license_expired_msg");
+        } else {
+            daysEl.textContent = daysLeft + " " + t("license_days_unit");
+            if (daysLeft <= 30) {
+                color = "#d97706";
+                message = t("license_expiring_msg");
+            }
+        }
+    }
+
+    box.style.borderColor = color;
+    msgEl.style.color = color;
+    msgEl.textContent = message;
+    msgEl.style.display = message ? "block" : "none";
+}
+
+function copyLicenseCode() {
+    var text = currentLicenseData && currentLicenseData.licenseCode ? currentLicenseData.licenseCode : "";
+    if (!text) return;
+    var done = function() {
+        var label = document.getElementById("licenseCopyLabel");
+        if (!label) return;
+        label.textContent = t("license_copied");
+        setTimeout(function() { label.textContent = t("license_copy_btn"); }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(function() {});
+    } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); done(); } catch (e) {}
+        document.body.removeChild(ta);
+    }
 }
 
 if (document.readyState === "loading") {
