@@ -1429,19 +1429,19 @@ function initAdminPage() {
     auth.onAuthStateChanged(function(user) {
         ensureAdminDateInitialized();
         if (!user) {
-            alert("رمز التشخيص: NO_USER\nلم يتم العثور على جلسة دخول في هذه الصفحة.");
+            alert(getCurrentLang() === "en" ? "Your session has ended. Please log in again." : "انتهت جلسة الدخول. يرجى تسجيل الدخول من جديد.");
             window.location.href = "index.html";
             return;
         }
         currentDoctorId = user.uid;
         db.collection("doctors").doc(user.uid).get().then(function(docSnap) {
             if (!docSnap.exists) {
-                alert("رمز التشخيص: NO_DOCTOR_DOC\nلا يوجد سجل طبيب لهذا الحساب (uid: " + user.uid + ").");
+                alert(getCurrentLang() === "en" ? "No clinic record was found for this account." : "لا يوجد سجل عيادة لهذا الحساب.");
                 window.location.href = "index.html";
                 return;
             }
             if (docSnap.data() && docSnap.data().isDeleted === true) {
-                alert("رمز التشخيص: DOCTOR_DELETED\nهذا الحساب محذوف.");
+                alert(getCurrentLang() === "en" ? "This account has been deleted." : "هذا الحساب محذوف.");
                 window.location.href = "index.html";
                 return;
             }
