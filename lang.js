@@ -1,5 +1,11 @@
 var translations = {
     ar: {
+        license_popup_title_soon: '⚠️ ترخيص عيادتك على وشك الانتهاء',
+        license_popup_title_expired: '⛔ انتهى ترخيص عيادتك',
+        license_popup_msg_soon: 'سينتهي ترخيص عيادتك خلال {n} (بتاريخ {date}). أرسل كود الترخيص إلى المالك للتجديد قبل أن تُخفى عيادتك عن المرضى.',
+        license_popup_msg_today: 'ينتهي ترخيص عيادتك اليوم (بتاريخ {date}). أرسل كود الترخيص إلى المالك للتجديد قبل أن تُخفى عيادتك عن المرضى.',
+        license_popup_msg_expired: 'انتهى ترخيص عيادتك وهي الآن مخفية عن المرضى. أرسل كود الترخيص إلى المالك للتجديد.',
+        license_popup_ok: 'حسناً',
         license_title: 'ترخيص العيادة',
         license_code_label: 'كود ترخيص العيادة',
         license_expires_label: 'ينتهي الترخيص في',
@@ -217,6 +223,12 @@ var translations = {
         err_delete_clinic_failed: 'حدث خطأ أثناء حذف العيادة.'
     },
     en: {
+        license_popup_title_soon: '⚠️ Your clinic license is about to expire',
+        license_popup_title_expired: '⛔ Your clinic license has expired',
+        license_popup_msg_soon: 'Your clinic license expires in {n} (on {date}). Send the license code to the owner to renew it before your clinic is hidden from patients.',
+        license_popup_msg_today: 'Your clinic license expires today ({date}). Send the license code to the owner to renew it before your clinic is hidden from patients.',
+        license_popup_msg_expired: 'Your clinic license has expired and your clinic is now hidden from patients. Send the license code to the owner to renew.',
+        license_popup_ok: 'OK',
         license_title: 'Clinic License',
         license_code_label: 'Clinic license code',
         license_expires_label: 'License expires on',
