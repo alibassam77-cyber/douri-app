@@ -4,110 +4,153 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>لوحة المالك - دوري</title>
-    <link rel="stylesheet" href="style.css">
+    <title>لوحة إدارة التراخيص - دوري</title>
     <style>
-        .owner-wrap { max-width: 860px; margin: 0 auto; padding: 16px; }
-        .owner-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 18px; margin-bottom: 16px; }
-        .owner-card h2 { margin: 0 0 12px; font-size: 18px; }
-        .owner-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
-        .owner-card input, .owner-card select { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font-size: 15px; font-family: inherit; }
-        .owner-card input.grow { flex: 1; min-width: 200px; }
-        .owner-btn { padding: 10px 16px; border: none; border-radius: 10px; background: var(--primary); color: #fff; font-size: 15px; font-family: inherit; cursor: pointer; }
-        .owner-btn:hover { background: var(--primary-hover); }
-        .owner-btn.light { background: transparent; color: var(--text); border: 1px solid var(--border); }
-        .owner-btn.danger { background: var(--danger); }
-        .owner-btn:disabled { opacity: .6; cursor: default; }
-        .owner-result { margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--bg); border: 1px dashed var(--border); }
-        .owner-code { font-family: monospace; font-size: 20px; letter-spacing: 1px; direction: ltr; display: inline-block; font-weight: 700; }
-        .owner-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        .owner-table th, .owner-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: start; }
-        .owner-table .ltr { direction: ltr; font-family: monospace; }
-        .tag-ok { color: #166534; font-weight: 700; }
-        .tag-warn { color: #b45309; font-weight: 700; }
-        .tag-bad { color: var(--danger); font-weight: 700; }
-        .owner-muted { color: var(--text-muted); font-size: 13px; }
-        .table-scroll { overflow-x: auto; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; padding: 16px 14px 90px;
+            font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+            background: linear-gradient(160deg, #0f766e 0%, #115e59 55%, #134e4a 100%);
+            color: #1f2937;
+        }
+        .wrap { max-width: 560px; margin: 0 auto; }
+        .head { text-align: center; color: #fff; margin: 6px 0 16px; }
+        .head h1 { margin: 0 0 6px; font-size: 24px; }
+        .head p { margin: 0; opacity: .85; font-size: 14px; }
+        .card { background: #fff; border-radius: 20px; padding: 16px; margin-bottom: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+        .card h2 { margin: 0 0 12px; font-size: 17px; color: #0f766e; }
+        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .stat { background: #f3f4f6; border-radius: 14px; text-align: center; padding: 10px 4px; }
+        .stat b { display: block; font-size: 24px; line-height: 1.2; }
+        .stat span { font-size: 12px; color: #6b7280; }
+        .stat.s-total b { color: #0f766e; } .stat.s-ok b { color: #16a34a; }
+        .stat.s-bad b { color: #dc2626; } .stat.s-warn b { color: #d97706; }
+        input[type=text], input[type=email], input[type=password], input[type=number] {
+            width: 100%; padding: 13px 14px; border: 2px solid #d1d5db; border-radius: 14px;
+            font-size: 16px; font-family: inherit; background: #f9fafb; color: #111827; margin-bottom: 10px;
+        }
+        input:focus { outline: none; border-color: #0f766e; }
+        .code-input { text-align: center; direction: ltr; letter-spacing: 2px; font-family: monospace; }
+        .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+        .chip {
+            padding: 12px 4px; border: 2px solid #d1d5db; border-radius: 14px; background: #f3f4f6;
+            font-size: 15px; font-family: inherit; cursor: pointer; color: #374151;
+        }
+        .chip.active { background: #0f766e; border-color: #0f766e; color: #fff; font-weight: 700; }
+        .custom-box { display: none; margin-bottom: 4px; }
+        .hint { font-size: 12px; color: #6b7280; margin: -4px 0 10px; }
+        .btn-main {
+            width: 100%; padding: 14px; border: none; border-radius: 14px; background: #0f766e; color: #fff;
+            font-size: 17px; font-weight: 700; font-family: inherit; cursor: pointer;
+        }
+        .btn-main:disabled { opacity: .6; cursor: default; }
+        .msg { font-size: 14px; margin: 10px 2px 0; min-height: 4px; }
+        .msg.err { color: #dc2626; } .msg.okc { color: #15803d; }
+        .result { margin-top: 12px; padding: 12px; border-radius: 14px; background: #ecfdf5; border: 1px dashed #10b981; text-align: center; display: none; }
+        .result .big { font-family: monospace; font-size: 22px; font-weight: 700; letter-spacing: 1px; direction: ltr; display: block; margin: 6px 0 10px; word-break: break-all; }
+        .item { border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; border: 1px solid #e5e7eb; background: #f9fafb; border-inline-start: 6px solid #16a34a; }
+        .item.warn { border-inline-start-color: #f59e0b; background: #fffbeb; }
+        .item.bad { border-inline-start-color: #ef4444; background: #fef2f2; }
+        .item.used { border-inline-start-color: #9ca3af; background: #f3f4f6; }
+        .row1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .row1 .code { font-family: monospace; font-weight: 700; font-size: 16px; direction: ltr; word-break: break-all; }
+        .name { font-size: 14px; color: #374151; margin-bottom: 6px; }
+        .badge { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: #dcfce7; color: #166534; }
+        .warn .badge { background: #fef3c7; color: #92400e; } .bad .badge { background: #fee2e2; color: #991b1b; }
+        .used .badge { background: #e5e7eb; color: #4b5563; }
+        .bar { height: 7px; background: #e5e7eb; border-radius: 99px; overflow: hidden; margin: 6px 0 8px; direction: ltr; }
+        .bar > i { display: block; height: 100%; background: #16a34a; border-radius: 99px; }
+        .warn .bar > i { background: #f59e0b; } .bad .bar > i { background: #ef4444; }
+        .info { font-size: 13px; color: #6b7280; margin-bottom: 10px; }
+        .acts { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
+        .acts button { padding: 10px 4px; border: none; border-radius: 12px; font-size: 14px; font-family: inherit; cursor: pointer; font-weight: 600; }
+        .a-ext { background: #10b981; color: #fff; } .a-copy { background: #e5e7eb; color: #374151; } .a-del { background: #fee2e2; color: #b91c1c; }
+        .empty { text-align: center; color: #6b7280; padding: 14px 0; font-size: 14px; }
+        .fab { position: fixed; bottom: 18px; right: 18px; width: 52px; height: 52px; border-radius: 50%; border: none; background: #dc2626; color: #fff; font-size: 22px; cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.3); }
+        .small { font-size: 12px; color: #9ca3af; text-align: center; margin-top: 4px; }
     </style>
 </head>
 <body>
-    <div class="owner-wrap">
-        <h1 style="font-size:22px;">لوحة المالك</h1>
-
-        <div id="loginCard" class="owner-card" style="display:none;">
-            <h2>تسجيل الدخول</h2>
-            <div class="owner-row">
-                <input id="ownerEmail" class="grow" type="email" placeholder="البريد الإلكتروني" autocomplete="username" dir="ltr">
-            </div>
-            <div class="owner-row">
-                <input id="ownerPassword" class="grow" type="password" placeholder="كلمة المرور" autocomplete="current-password" dir="ltr">
-            </div>
-            <button type="button" class="owner-btn" onclick="ownerLogin()">دخول</button>
-            <p id="loginMsg" class="owner-muted" style="color:var(--danger);"></p>
-        </div>
-
-        <div id="panel" style="display:none;">
-            <div class="owner-row" style="justify-content:space-between;">
-                <span class="owner-muted" id="ownerEmailLabel"></span>
-                <button type="button" class="owner-btn light" onclick="ownerLogout()">خروج</button>
-            </div>
-
-            <div class="owner-card">
-                <h2>1) رمز تسجيل طبيب جديد</h2>
-                <div class="owner-row">
-                    <label for="newCodeDays">مدة الترخيص:</label>
-                    <select id="newCodeDays">
-                        <option value="180">6 أشهر</option>
-                        <option value="365">سنة</option>
-                        <option value="730">سنتان</option>
-                        <option value="1095">3 سنوات</option>
-                    </select>
-                    <button type="button" class="owner-btn" id="genBtn" onclick="generateRegistrationCode()">إنشاء رمز</button>
-                </div>
-                <div id="genResult" class="owner-result" style="display:none;"></div>
-            </div>
-
-            <div class="owner-card">
-                <h2>2) تجديد ترخيص عيادة</h2>
-                <div class="owner-row">
-                    <input id="renewCode" class="grow" type="text" placeholder="الصق كود ترخيص العيادة" dir="ltr" autocomplete="off">
-                    <button type="button" class="owner-btn light" onclick="findLicenseByCode()">بحث</button>
-                </div>
-                <div id="renewInfo" class="owner-result" style="display:none;"></div>
-                <div id="renewActions" class="owner-row" style="display:none; margin-top:10px;">
-                    <label for="renewDays">مدة التجديد:</label>
-                    <select id="renewDays">
-                        <option value="180">6 أشهر</option>
-                        <option value="365">سنة</option>
-                        <option value="730">سنتان</option>
-                        <option value="1095">3 سنوات</option>
-                    </select>
-                    <button type="button" class="owner-btn" id="renewBtn" onclick="renewLicense()">تجديد الترخيص</button>
-                </div>
-                <p id="renewMsg" class="owner-muted"></p>
-            </div>
-
-            <div class="owner-card">
-                <h2>التراخيص الحالية</h2>
-                <div class="table-scroll"><table class="owner-table">
-                    <thead><tr><th>الطبيب</th><th>كود الترخيص</th><th>ينتهي</th><th>الحالة</th></tr></thead>
-                    <tbody id="licensesBody"></tbody>
-                </table></div>
-            </div>
-
-            <div class="owner-card">
-                <h2>رموز التسجيل</h2>
-                <div class="table-scroll"><table class="owner-table">
-                    <thead><tr><th>الرمز</th><th>المدة</th><th>الحالة</th><th></th></tr></thead>
-                    <tbody id="codesBody"></tbody>
-                </table></div>
-            </div>
-        </div>
+<div class="wrap">
+    <div class="head">
+        <h1>🔑 لوحة إدارة التراخيص</h1>
+        <p>نظام دوري لحجز وطوابير العيادات</p>
     </div>
 
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-    <script src="owner.js"></script>
+    <div id="loginCard" class="card" style="display:none;">
+        <h2>🔐 تسجيل دخول المالك</h2>
+        <input id="ownerEmail" type="email" placeholder="البريد الإلكتروني" autocomplete="username" dir="ltr">
+        <input id="ownerPassword" type="password" placeholder="كلمة المرور" autocomplete="current-password" dir="ltr">
+        <button type="button" class="btn-main" onclick="ownerLogin()">دخول</button>
+        <div id="loginMsg" class="msg err"></div>
+    </div>
+
+    <div id="panel" style="display:none;">
+        <div class="card">
+            <div class="stats">
+                <div class="stat s-total"><b id="stTotal">0</b><span>الإجمالي</span></div>
+                <div class="stat s-ok"><b id="stOk">0</b><span>فعّال</span></div>
+                <div class="stat s-bad"><b id="stBad">0</b><span>منتهي</span></div>
+                <div class="stat s-warn"><b id="stWarn">0</b><span>ينتهي قريباً</span></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>➕ رمز تسجيل طبيب جديد</h2>
+            <div class="chips" id="genChips">
+                <button type="button" class="chip active" data-days="180">6 أشهر</button>
+                <button type="button" class="chip" data-days="365">سنة</button>
+                <button type="button" class="chip" data-days="730">سنتان</button>
+                <button type="button" class="chip" data-days="1095">3 سنوات</button>
+                <button type="button" class="chip" data-days="custom">مخصص</button>
+            </div>
+            <div class="custom-box" id="genCustomBox">
+                <input id="genCustomDays" type="number" min="7" max="3650" inputmode="numeric" placeholder="عدد الأيام (7 فأكثر)">
+            </div>
+            <button type="button" class="btn-main" id="genBtn" onclick="generateRegistrationCode()">🚀 إنشاء رمز</button>
+            <div class="result" id="genResult"></div>
+        </div>
+
+        <div class="card">
+            <h2>🔄 تجديد ترخيص عيادة</h2>
+            <input id="renewCode" class="code-input" type="text" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" maxlength="20">
+            <div class="chips" id="renewChips">
+                <button type="button" class="chip" data-days="180">6 أشهر</button>
+                <button type="button" class="chip active" data-days="365">سنة</button>
+                <button type="button" class="chip" data-days="730">سنتان</button>
+                <button type="button" class="chip" data-days="1095">3 سنوات</button>
+                <button type="button" class="chip" data-days="custom">مخصص</button>
+            </div>
+            <div class="custom-box" id="renewCustomBox">
+                <input id="renewCustomDays" type="number" min="1" max="3650" inputmode="numeric" placeholder="عدد الأيام">
+            </div>
+            <button type="button" class="btn-main" id="renewBtn" onclick="renewLicense()">⏰ تجديد الترخيص</button>
+            <div id="renewMsg" class="msg"></div>
+        </div>
+
+        <div class="card">
+            <h2>🔍 البحث</h2>
+            <input id="searchBox" type="text" placeholder="ابحث باسم الطبيب أو كود الترخيص..." autocomplete="off">
+        </div>
+
+        <div class="card">
+            <h2>📋 التراخيص (<span id="licCount">0</span>)</h2>
+            <div id="licList"></div>
+        </div>
+
+        <div class="card">
+            <h2>🎟️ رموز التسجيل (<span id="codeCount">0</span>)</h2>
+            <div id="codeList"></div>
+        </div>
+
+        <div class="small" id="ownerEmailLabel"></div>
+        <button type="button" class="fab" onclick="ownerLogout()" title="خروج">🚪</button>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="owner.js"></script>
 </body>
 </html>
