@@ -1463,9 +1463,15 @@ var currentLicenseData = null;
 var currentLicenseLoaded = false;
 var unsubscribeLicense = null;
 var licensePopupShown = false;
+var licensePopupLocked = false;
+var licensePopupTimer = null;
 
 function watchLicense(uid) {
     if (unsubscribeLicense) unsubscribeLicense();
+    if (!licensePopupTimer) {
+        // re-check every minute so the pop-up also appears if the license expires while the page is open
+        licensePopupTimer = setInterval(maybeShowLicensePopup, 60000);
+    }
     unsubscribeLicense = db.collection("licenses").doc(uid).onSnapshot(function(snap) {
         currentLicenseLoaded = true;
         currentLicenseData = snap.exists ? (snap.data() || {}) : null;
@@ -1518,8 +1524,9 @@ function renderLicenseBox() {
     msgEl.style.display = message ? "block" : "none";
 }
 
-// Pop-up reminder: shown once every time the doctor opens the clinic page,
-// when the license has 3 days or less left (or has already expired).
+// Pop-up reminder.
+//  - 3 days or less left: shown once every time the doctor opens the clinic page; can be closed.
+//  - Expired: shown every time, cannot be closed, and disappears only when the license is renewed.
 function maybeShowLicensePopup() {
     var popup = document.getElementById("licensePopup");
     if (!popup || !currentLicenseLoaded) return;
@@ -1527,17 +1534,23 @@ function maybeShowLicensePopup() {
 
     var ms = currentLicenseData.expiresAt.toMillis();
     var daysLeft = Math.ceil((ms - Date.now()) / 86400000);
+    var expired = daysLeft <= 0;
+    var okBtn = document.getElementById("licensePopupOkBtn");
 
+    if (!expired && licensePopupLocked) {
+        // the license was renewed: release the lock and close the blocking pop-up
+        licensePopupLocked = false;
+        popup.classList.add("hidden");
+    }
     if (daysLeft > 3) {
         popup.classList.add("hidden");
         return;
     }
-    if (licensePopupShown) return;
-    licensePopupShown = true;
+    if (!expired && licensePopupShown) return;
 
     var dateStr = new Date(ms).toLocaleDateString("en-GB");
     var title, msg;
-    if (daysLeft <= 0) {
+    if (expired) {
         title = t("license_popup_title_expired");
         msg = t("license_popup_msg_expired");
     } else {
@@ -1558,10 +1571,15 @@ function maybeShowLicensePopup() {
     document.getElementById("licensePopupTitle").textContent = title;
     document.getElementById("licensePopupMsg").textContent = msg;
     document.getElementById("licensePopupCode").textContent = currentLicenseData.licenseCode || "-";
+
+    licensePopupLocked = expired;
+    if (!expired) licensePopupShown = true;
+    if (okBtn) okBtn.style.display = expired ? "none" : "";
     popup.classList.remove("hidden");
 }
 
 function closeLicensePopup() {
+    if (licensePopupLocked) return;
     var popup = document.getElementById("licensePopup");
     if (popup) popup.classList.add("hidden");
 }
