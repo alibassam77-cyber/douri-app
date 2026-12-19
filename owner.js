@@ -9,11 +9,17 @@ var firebaseConfig = {
     appId: "1:653080780726:web:4f2b3421b905e65af9ab17"
 };
 
-if (!firebase.apps.length) {
-    firebase.initializeApp(firebaseConfig);
+// A separate, named Firebase app keeps the owner's login completely independent from
+// the doctors' login (they share the same site, and the default app shares one session).
+var ownerApp = null;
+for (var i = 0; i < firebase.apps.length; i++) {
+    if (firebase.apps[i].name === "owner") ownerApp = firebase.apps[i];
 }
-var db = firebase.firestore();
-var auth = firebase.auth();
+if (!ownerApp) {
+    ownerApp = firebase.initializeApp(firebaseConfig, "owner");
+}
+var db = ownerApp.firestore();
+var auth = ownerApp.auth();
 
 var licenses = [];
 var codes = [];
