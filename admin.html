@@ -112,6 +112,24 @@
     <section id="printableQueueSheet" class="printable-queue-sheet" aria-hidden="true"></section>
 
     <!-- نافذة إضافة عيادة جديدة -->
+    <!-- نافذة تنبيه قرب انتهاء الترخيص -->
+    <div id="licensePopup" class="modal-backdrop hidden no-print" style="z-index:200;">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="licensePopupTitle">⚠️</h3>
+            </div>
+            <div class="modal-body" style="text-align:center;">
+                <p id="licensePopupMsg" style="font-size:16px; line-height:1.7; margin:0 0 14px;"></p>
+                <div style="font-size:13px; color:var(--text-muted);" data-i18n="license_code_label">كود ترخيص العيادة</div>
+                <strong id="licensePopupCode" dir="ltr" style="font-size:20px; letter-spacing:1px;">-</strong>
+            </div>
+            <div class="modal-footer" style="justify-content:center;">
+                <button type="button" class="btn-outline" onclick="copyLicenseCode()"><i class="fa-regular fa-copy"></i> <span data-i18n="license_copy_btn">نسخ</span></button>
+                <button type="button" class="btn-primary" onclick="closeLicensePopup()" data-i18n="license_popup_ok">حسناً</button>
+            </div>
+        </div>
+    </div>
+
     <div id="addClinicModal" class="modal-backdrop hidden no-print">
         <div class="modal-card modal-wide">
             <div class="modal-header">
