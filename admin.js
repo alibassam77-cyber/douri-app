@@ -1462,6 +1462,7 @@ function initAdminPage() {
 var currentLicenseData = null;
 var currentLicenseLoaded = false;
 var unsubscribeLicense = null;
+var licensePopupShown = false;
 
 function watchLicense(uid) {
     if (unsubscribeLicense) unsubscribeLicense();
@@ -1469,6 +1470,7 @@ function watchLicense(uid) {
         currentLicenseLoaded = true;
         currentLicenseData = snap.exists ? (snap.data() || {}) : null;
         renderLicenseBox();
+        maybeShowLicensePopup();
     }, function(err) {
         console.error(err);
     });
@@ -1514,6 +1516,54 @@ function renderLicenseBox() {
     msgEl.style.color = color;
     msgEl.textContent = message;
     msgEl.style.display = message ? "block" : "none";
+}
+
+// Pop-up reminder: shown once every time the doctor opens the clinic page,
+// when the license has 3 days or less left (or has already expired).
+function maybeShowLicensePopup() {
+    var popup = document.getElementById("licensePopup");
+    if (!popup || !currentLicenseLoaded) return;
+    if (!currentLicenseData || !currentLicenseData.expiresAt || typeof currentLicenseData.expiresAt.toMillis !== "function") return;
+
+    var ms = currentLicenseData.expiresAt.toMillis();
+    var daysLeft = Math.ceil((ms - Date.now()) / 86400000);
+
+    if (daysLeft > 3) {
+        popup.classList.add("hidden");
+        return;
+    }
+    if (licensePopupShown) return;
+    licensePopupShown = true;
+
+    var dateStr = new Date(ms).toLocaleDateString("en-GB");
+    var title, msg;
+    if (daysLeft <= 0) {
+        title = t("license_popup_title_expired");
+        msg = t("license_popup_msg_expired");
+    } else {
+        title = t("license_popup_title_soon");
+        msg = (daysLeft === 1 && new Date(ms).toDateString() === new Date().toDateString())
+            ? t("license_popup_msg_today")
+            : t("license_popup_msg_soon");
+        var daysText;
+        if (getCurrentLang() === "en") {
+            daysText = daysLeft + (daysLeft === 1 ? " day" : " days");
+        } else {
+            daysText = daysLeft === 1 ? "يوم واحد" : (daysLeft === 2 ? "يومين" : daysLeft + " أيام");
+        }
+        msg = msg.replace("{n}", daysText);
+    }
+    msg = msg.replace("{date}", dateStr);
+
+    document.getElementById("licensePopupTitle").textContent = title;
+    document.getElementById("licensePopupMsg").textContent = msg;
+    document.getElementById("licensePopupCode").textContent = currentLicenseData.licenseCode || "-";
+    popup.classList.remove("hidden");
+}
+
+function closeLicensePopup() {
+    var popup = document.getElementById("licensePopup");
+    if (popup) popup.classList.add("hidden");
 }
 
 function copyLicenseCode() {
